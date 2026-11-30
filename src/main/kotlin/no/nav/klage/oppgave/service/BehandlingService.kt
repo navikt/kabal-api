@@ -1,7 +1,5 @@
 package no.nav.klage.oppgave.service
 
-import jakarta.persistence.DiscriminatorValue
-import jakarta.persistence.EntityManager
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock
 import no.nav.klage.dokument.api.view.JournalfoertDokumentReference
 import no.nav.klage.dokument.domain.SmartDocumentAccessBehandlingEvent
@@ -65,7 +63,6 @@ import no.nav.klage.oppgave.domain.behandling.BehandlingITrygderetten
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithKvalitetsvurdering
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenMetadata
-import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithVarsletBehandlingstid
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingFoer2027
@@ -199,7 +196,6 @@ class BehandlingService(
     private val kodeverkService: KodeverkService,
     private val klageNotificationsApiClient: KlageNotificationsApiClient,
     private val schedulerHealthGate: SchedulerHealthGate,
-    private val entityManager: EntityManager,
 ) {
     companion object {
         @Suppress("JAVA_CLASS_ON_COMPANION")
@@ -543,13 +539,34 @@ class BehandlingService(
             )
         }
 
-        if (behandling is BehandlingWithEventualTrygderettenSaksnummer && behandling.trygderettenSaksnummer.isNullOrBlank()) {
-            behandlingValidationErrors.add(
-                InvalidProperty(
-                    field = "trygderettenSaksnummer",
-                    reason = "Sett saksnummeret i Trygderetten før du fullfører behandlingen.",
-                ),
-            )
+        if (behandling is BehandlingWithEventualTrygderettenSaksnummer) {
+            val saksnummer = behandling.trygderettenSaksnummer
+            val reason =
+                when {
+                    saksnummer.isNullOrBlank() -> {
+                        "Sett saksnummeret i Trygderetten før du fullfører behandlingen."
+                    }
+
+                    !TrygderettenSaksnummer.isValid(saksnummer) -> {
+                        "Saksnummeret i Trygderetten er ugyldig. Bruk årstall etterfulgt av et løpenummer større enn null."
+                    }
+
+                    trygderettenSaksnummerIsDuplicate(trygderettenSaksnummer = saksnummer, excludeBehandlingId = behandling.id) -> {
+                        "Saksnummeret i Trygderetten er allerede registrert på en annen behandling."
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
+            if (reason != null) {
+                behandlingValidationErrors.add(
+                    InvalidProperty(
+                        field = "trygderettenSaksnummer",
+                        reason = reason,
+                    ),
+                )
+            }
         }
 
         if (behandling.utfall == null) {
@@ -1640,16 +1657,6 @@ class BehandlingService(
         }
         if (trygderettenSaksnummer == behandling.trygderettenSaksnummer) {
             return behandling.modified
-        }
-        if (trygderettenSaksnummer != null) {
-            if (!TrygderettenSaksnummer.isValid(trygderettenSaksnummer)) {
-                throw IllegalOperation(
-                    "Saksnummeret i Trygderetten er ugyldig. Bruk årstall etterfulgt av et løpenummer større enn null.",
-                )
-            }
-            if (trygderettenSaksnummerIsDuplicate(trygderettenSaksnummer)) {
-                throw IllegalOperation("Saksnummeret i Trygderetten er allerede registrert på en annen behandling.")
-            }
         }
         val event =
             behandling.setTrygderettenSaksnummer(
@@ -3397,33 +3404,13 @@ class BehandlingService(
         )
     }
 
-    fun trygderettenSaksnummerIsDuplicate(trygderettenSaksnummer: String): Boolean {
-        val implementationClasses =
-            entityManager.metamodel.entities
-                .map { it.javaType }
-                .filter {
-                    BehandlingWithTrygderettenSaksnummer::class.java.isAssignableFrom(it) ||
-                        BehandlingWithEventualTrygderettenSaksnummer::class.java.isAssignableFrom(it)
-                }
-        check(implementationClasses.isNotEmpty()) {
-            "No entities implement a Trygderetten saksnummer interface"
-        }
-        val implementationTypes =
-            implementationClasses.map { implementationClass ->
-                val discriminatorValue =
-                    checkNotNull(implementationClass.getAnnotation(DiscriminatorValue::class.java)?.value) {
-                        "Missing @DiscriminatorValue on ${implementationClass.name}"
-                    }
-                check(discriminatorValue.isNotBlank()) {
-                    "Blank @DiscriminatorValue on ${implementationClass.name}"
-                }
-                discriminatorValue
-            }
-        return behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
-            trygderettenSaksnummer = trygderettenSaksnummer,
-            behandlingTypes = implementationTypes,
-        )
-    }
+    fun trygderettenSaksnummerIsDuplicate(
+        trygderettenSaksnummer: String,
+        excludeBehandlingId: UUID? = null,
+    ): Boolean =
+        behandlingRepository
+            .findIdsByTrygderettenSaksnummerAndFeilregistreringIsNull(trygderettenSaksnummer)
+            .any { it != excludeBehandlingId }
 
     fun gosysOppgaveIsDuplicate(gosysOppgaveId: Long): Boolean =
         behandlingRepository
