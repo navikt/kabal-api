@@ -128,20 +128,34 @@ class TrygderettenSaksnummerServiceTest {
     }
 
     @Test
-    fun `invalid input and unsupported mandatory types do not publish events`() {
-        val behandling = optionalBehandlinger().first()
-        prepare(behandling)
-
-        assertThrows<IllegalOperation> {
-            service.setTrygderettenSaksnummer(
-                behandlingId = behandling.id,
-                trygderettenSaksnummer = "20260",
-                utfoerendeSaksbehandlerIdent = "TEST",
+    fun `invalid format is rejected before duplicate search or mutation for both optional types`() {
+        optionalBehandlinger().forEach { behandling ->
+            prepare(behandling)
+            val exception =
+                assertThrows<IllegalOperation> {
+                    service.setTrygderettenSaksnummer(
+                        behandlingId = behandling.id,
+                        trygderettenSaksnummer = "20260",
+                        utfoerendeSaksbehandlerIdent = "TEST",
+                    )
+                }
+            assertThat(exception.message).isEqualTo(
+                "Saksnummeret i Trygderetten er ugyldig. Bruk årstall etterfulgt av et løpenummer større enn null.",
             )
+            assertThat(behandling.modified).isEqualTo(BASELINE)
+            assertThat((behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer).isNull()
         }
-        assertThat(behandling.modified).isEqualTo(BASELINE)
-        assertThat((behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer).isNull()
+        verify(exactly = 0) {
+            repository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
+                trygderettenSaksnummer = any(),
+                behandlingTypes = any(),
+            )
+            publisher.publishEvent(any<BehandlingChangedEvent>())
+        }
+    }
 
+    @Test
+    fun `unsupported mandatory types do not publish events`() {
         val mandatory = mockk<AnkebehandlingEtter2027>(relaxed = true)
         every { mandatory.feilregistrering } returns null
         every { mandatory.ferdigstilling } returns null
@@ -201,13 +215,15 @@ class TrygderettenSaksnummerServiceTest {
                 )
             } returns true
 
-            assertThrows<IllegalOperation> {
-                service.setTrygderettenSaksnummer(
-                    behandlingId = behandling.id,
-                    trygderettenSaksnummer = "2026123",
-                    utfoerendeSaksbehandlerIdent = "TEST",
-                )
-            }
+            val exception =
+                assertThrows<IllegalOperation> {
+                    service.setTrygderettenSaksnummer(
+                        behandlingId = behandling.id,
+                        trygderettenSaksnummer = "2026123",
+                        utfoerendeSaksbehandlerIdent = "TEST",
+                    )
+                }
+            assertThat(exception.message).isEqualTo("Saksnummeret i Trygderetten er allerede registrert på en annen behandling.")
 
             assertThat((behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer).isNull()
             assertThat(behandling.modified).isEqualTo(BASELINE)

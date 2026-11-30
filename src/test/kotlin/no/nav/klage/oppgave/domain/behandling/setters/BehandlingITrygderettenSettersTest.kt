@@ -14,9 +14,7 @@ import no.nav.klage.oppgave.domain.behandling.embedded.PartId
 import no.nav.klage.oppgave.domain.behandling.embedded.SakenGjelder
 import no.nav.klage.oppgave.domain.behandling.setters.BehandlingITrygderettenSetters.setTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.events.BehandlingChangedEvent
-import no.nav.klage.oppgave.exceptions.IllegalOperation
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import java.time.LocalDateTime
 import java.util.UUID
@@ -60,18 +58,6 @@ class BehandlingITrygderettenSettersTest {
             val event = behandling.setTrygderettenSaksnummer(nyVerdi = "2026123", saksbehandlerident = SAKSBEHANDLERIDENT)
 
             assertThat(event).isNull()
-            assertThat(behandling.trygderettenSaksnummer).isEqualTo("2026123")
-            assertThat((behandling as Behandling).modified).isEqualTo(baseline)
-        }
-    }
-
-    @Test
-    fun `invalid optional saksnummer throws without changing entity state`() {
-        optionalBehandlinger("2026123").forEach { behandling ->
-            assertThatThrownBy {
-                behandling.setTrygderettenSaksnummer(nyVerdi = "ugyldig", saksbehandlerident = SAKSBEHANDLERIDENT)
-            }.isInstanceOf(IllegalOperation::class.java)
-
             assertThat(behandling.trygderettenSaksnummer).isEqualTo("2026123")
             assertThat((behandling as Behandling).modified).isEqualTo(baseline)
         }

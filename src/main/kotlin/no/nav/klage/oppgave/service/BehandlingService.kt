@@ -1641,13 +1641,15 @@ class BehandlingService(
         if (trygderettenSaksnummer == behandling.trygderettenSaksnummer) {
             return behandling.modified
         }
-        if (trygderettenSaksnummer != null &&
-            TrygderettenSaksnummer.isValid(trygderettenSaksnummer) &&
-            trygderettenSaksnummerIsDuplicate(
-                trygderettenSaksnummer = trygderettenSaksnummer,
-            )
-        ) {
-            throw IllegalOperation("Saksnummeret i Trygderetten er allerede registrert på en annen behandling.")
+        if (trygderettenSaksnummer != null) {
+            if (!TrygderettenSaksnummer.isValid(trygderettenSaksnummer)) {
+                throw IllegalOperation(
+                    "Saksnummeret i Trygderetten er ugyldig. Bruk årstall etterfulgt av et løpenummer større enn null.",
+                )
+            }
+            if (trygderettenSaksnummerIsDuplicate(trygderettenSaksnummer)) {
+                throw IllegalOperation("Saksnummeret i Trygderetten er allerede registrert på en annen behandling.")
+            }
         }
         val event =
             behandling.setTrygderettenSaksnummer(
