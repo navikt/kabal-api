@@ -453,6 +453,52 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
     }
 
     @ParameterizedTest
+    @MethodSource("trygderettenTypes")
+    fun `duplicate search can exclude own treatment but still finds other treatments`(type: Type) {
+        val saksnummer = syntheticTrygderettenSaksnummer()
+        val ownBehandling = newTrygderettenBehandling(type = type, saksnummer = saksnummer)
+        behandlingRepository.saveAndFlush(ownBehandling)
+        val types = trygderettenDiscriminatorValues()
+
+        assertThat(
+            behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
+                trygderettenSaksnummer = saksnummer,
+                behandlingTypes = types,
+                excludeBehandlingId = null,
+            ),
+        ).isTrue()
+        assertThat(
+            behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
+                trygderettenSaksnummer = saksnummer,
+                behandlingTypes = types,
+                excludeBehandlingId = ownBehandling.id,
+            ),
+        ).isFalse()
+
+        behandlingRepository.saveAndFlush(
+            newTrygderettenBehandling(type = type, saksnummer = saksnummer, feilregistrert = true),
+        )
+        assertThat(
+            behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
+                trygderettenSaksnummer = saksnummer,
+                behandlingTypes = types,
+                excludeBehandlingId = ownBehandling.id,
+            ),
+        ).isFalse()
+
+        behandlingRepository.saveAndFlush(
+            newTrygderettenBehandling(type = type, saksnummer = saksnummer, completed = true),
+        )
+        assertThat(
+            behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
+                trygderettenSaksnummer = saksnummer,
+                behandlingTypes = types,
+                excludeBehandlingId = ownBehandling.id,
+            ),
+        ).isTrue()
+    }
+
+    @ParameterizedTest
     @MethodSource("optionalTrygderettenTypes")
     fun `clearing an optional number persists null and removes it from duplicate search`(type: Type) {
         val saksnummer = syntheticTrygderettenSaksnummer()
@@ -474,6 +520,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
             behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = saksnummer,
                 behandlingTypes = trygderettenDiscriminatorValues(),
+                excludeBehandlingId = null,
             ),
         ).isFalse()
     }
@@ -497,12 +544,14 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
             behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = openSaksnummer,
                 behandlingTypes = trygderettenDiscriminatorValues(),
+                excludeBehandlingId = null,
             ),
         ).isTrue()
         assertThat(
             behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = completedSaksnummer,
                 behandlingTypes = trygderettenDiscriminatorValues(),
+                excludeBehandlingId = null,
             ),
         ).isTrue()
     }
@@ -520,6 +569,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
             behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = saksnummer,
                 behandlingTypes = trygderettenDiscriminatorValues(),
+                excludeBehandlingId = null,
             ),
         ).isFalse()
     }
@@ -545,6 +595,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
             behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = saksnummer,
                 behandlingTypes = trygderettenDiscriminatorValues(),
+                excludeBehandlingId = null,
             ),
         ).isTrue()
     }
@@ -555,6 +606,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
             behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = syntheticTrygderettenSaksnummer(),
                 behandlingTypes = trygderettenDiscriminatorValues(),
+                excludeBehandlingId = null,
             ),
         ).isFalse()
     }
@@ -576,6 +628,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
             behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = saksnummer,
                 behandlingTypes = trygderettenDiscriminatorValues(),
+                excludeBehandlingId = null,
             ),
         ).isFalse()
     }
@@ -597,6 +650,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
             behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = queriedSaksnummer,
                 behandlingTypes = trygderettenDiscriminatorValues(),
+                excludeBehandlingId = null,
             ),
         ).isFalse()
     }
@@ -607,6 +661,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
             behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = "' OR 1=1 --",
                 behandlingTypes = trygderettenDiscriminatorValues(),
+                excludeBehandlingId = null,
             ),
         ).isFalse()
     }
@@ -639,12 +694,14 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
             behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = saksnummer,
                 behandlingTypes = discriminatorValues.filterNot { it == matchingType },
+                excludeBehandlingId = null,
             ),
         ).isFalse()
         assertThat(
             behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = saksnummer,
                 behandlingTypes = listOf(matchingType),
+                excludeBehandlingId = null,
             ),
         ).isTrue()
     }

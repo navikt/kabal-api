@@ -5,14 +5,19 @@ import io.mockk.mockk
 import io.mockk.verify
 import jakarta.persistence.EntityManager
 import jakarta.persistence.metamodel.EntityType
+import no.nav.klage.dokument.repositories.DokumentUnderArbeidRepository
 import no.nav.klage.kodeverk.Fagsystem
 import no.nav.klage.kodeverk.PartIdType
 import no.nav.klage.kodeverk.Sakstype
 import no.nav.klage.kodeverk.Type
+import no.nav.klage.kodeverk.Utfall
+import no.nav.klage.kodeverk.hjemmel.Registreringshjemmel
 import no.nav.klage.kodeverk.ytelse.Ytelse
+import no.nav.klage.oppgave.clients.klagenotificationsapi.KlageNotificationsApiClient
 import no.nav.klage.oppgave.domain.behandling.AnkeITrygderettenbehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
+import no.nav.klage.oppgave.domain.behandling.BehandlingITrygderetten
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithOptionalTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.embedded.Klager
@@ -21,6 +26,7 @@ import no.nav.klage.oppgave.domain.behandling.embedded.SakenGjelder
 import no.nav.klage.oppgave.domain.events.BehandlingChangedEvent
 import no.nav.klage.oppgave.exceptions.IllegalOperation
 import no.nav.klage.oppgave.exceptions.MissingTilgangException
+import no.nav.klage.oppgave.exceptions.SectionedValidationErrorWithDetailsException
 import no.nav.klage.oppgave.repositories.BehandlingRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -36,6 +42,8 @@ class TrygderettenSaksnummerServiceTest {
     private val publisher = mockk<ApplicationEventPublisher>(relaxed = true)
     private val innloggetSaksbehandlerService = mockk<InnloggetSaksbehandlerService>()
     private val entityManager = mockk<EntityManager>()
+    private val dokumentRepository = mockk<DokumentUnderArbeidRepository>()
+    private val notificationsClient = mockk<KlageNotificationsApiClient>()
     private val service =
         BehandlingService(
             behandlingRepository = repository,
@@ -43,7 +51,7 @@ class TrygderettenSaksnummerServiceTest {
             applicationEventPublisher = publisher,
             kakaApiGateway = mockk(),
             dokumentService = mockk(),
-            dokumentUnderArbeidRepository = mockk(),
+            dokumentUnderArbeidRepository = dokumentRepository,
             kabalInnstillingerService = mockk(),
             innloggetSaksbehandlerService = innloggetSaksbehandlerService,
             arbeidOgInntektClient = mockk(),
@@ -59,7 +67,7 @@ class TrygderettenSaksnummerServiceTest {
             tokenUtil = mockk(),
             gosysOppgaveService = mockk(),
             kodeverkService = mockk(),
-            klageNotificationsApiClient = mockk(),
+            klageNotificationsApiClient = notificationsClient,
             schedulerHealthGate = mockk(),
             entityManager = entityManager,
         )
@@ -165,13 +173,7 @@ class TrygderettenSaksnummerServiceTest {
 
     @Test
     fun `duplicate search includes optional and mandatory entity discriminators`() {
-        val anke = mockk<EntityType<AnkeITrygderettenbehandlingFoer2027>>()
-        val gjenopptak = mockk<EntityType<GjenopptakITrygderettenbehandlingFoer2027>>()
-        val mandatory = mockk<EntityType<AnkebehandlingEtter2027>>()
-        every { anke.javaType } returns AnkeITrygderettenbehandlingFoer2027::class.java
-        every { gjenopptak.javaType } returns GjenopptakITrygderettenbehandlingFoer2027::class.java
-        every { mandatory.javaType } returns AnkebehandlingEtter2027::class.java
-        every { entityManager.metamodel.entities } returns setOf(anke, gjenopptak, mandatory)
+        prepareEntityMetamodel()
         every {
             repository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = "2026123",
@@ -179,15 +181,135 @@ class TrygderettenSaksnummerServiceTest {
                     match {
                         it.toSet() == setOf("anke_i_trygderetten_foer_2027", "gjenopptak_i_trygderetten", "anke_etter_2027")
                     },
+                excludeBehandlingId = null,
             )
         } returns true
 
         assertThat(service.trygderettenSaksnummerIsDuplicate("2026123")).isTrue()
     }
 
+    @Test
+    fun `duplicate number is rejected before mutation and events for both optional types`() {
+        optionalBehandlinger().forEach { behandling ->
+            prepare(behandling)
+            every {
+                repository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
+                    trygderettenSaksnummer = "2026123",
+                    behandlingTypes = any(),
+                    excludeBehandlingId = behandling.id,
+                )
+            } returns true
+
+            assertThrows<IllegalOperation> {
+                service.setTrygderettenSaksnummer(
+                    behandlingId = behandling.id,
+                    trygderettenSaksnummer = "2026123",
+                    utfoerendeSaksbehandlerIdent = "TEST",
+                )
+            }
+
+            assertThat((behandling as BehandlingWithOptionalTrygderettenSaksnummer).trygderettenSaksnummer).isNull()
+            assertThat(behandling.modified).isEqualTo(BASELINE)
+        }
+        verify(exactly = 0) { publisher.publishEvent(any<BehandlingChangedEvent>()) }
+    }
+
+    @Test
+    fun `unchanged number is a no-op even if the duplicate search would find another row`() {
+        val behandling = optionalBehandlinger().first()
+        prepare(behandling)
+        (behandling as BehandlingWithOptionalTrygderettenSaksnummer).trygderettenSaksnummer = "2026123"
+
+        assertThat(
+            service.setTrygderettenSaksnummer(
+                behandlingId = behandling.id,
+                trygderettenSaksnummer = "2026123",
+                utfoerendeSaksbehandlerIdent = "TEST",
+            ),
+        ).isEqualTo(BASELINE)
+        verify(exactly = 0) {
+            repository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
+                trygderettenSaksnummer = any(),
+                behandlingTypes = any(),
+                excludeBehandlingId = any(),
+            )
+            publisher.publishEvent(any<BehandlingChangedEvent>())
+        }
+    }
+
+    @Test
+    fun `ordinary and opphevet finalize validation require a number for both optional types`() {
+        optionalBehandlinger().forEach { behandling ->
+            prepare(behandling)
+            behandling.utfall =
+                if (behandling is AnkeITrygderettenbehandlingFoer2027) Utfall.OPPHEVET else Utfall.GJENOPPTATT_OPPHEVET
+            behandling.registreringshjemler.add(Registreringshjemmel.ANDRE_TRYGDEAVTALER)
+            (behandling as BehandlingITrygderetten).kjennelseMottatt = BASELINE
+            every { dokumentRepository.findByBehandlingIdAndMarkertFerdigIsNull(behandling.id) } returns emptySet()
+            every { notificationsClient.getUnreadCount(behandling.id) } returns 0
+
+            listOf(null, "", " ").forEach { missingNumber ->
+                (behandling as BehandlingWithOptionalTrygderettenSaksnummer).trygderettenSaksnummer = missingNumber
+                listOf(false, true).forEach { opphevet ->
+                    val exception =
+                        assertThrows<SectionedValidationErrorWithDetailsException> {
+                            service.validateBehandlingBeforeFinalize(
+                                behandlingId = behandling.id,
+                                nyBehandlingEtterTROpphevet = opphevet,
+                            )
+                        }
+                    assertThat(exception.sections.single().section).isEqualTo("behandling")
+                    val fields =
+                        exception.sections
+                            .single()
+                            .properties
+                            .map { it.field }
+                    assertThat(fields)
+                        .containsExactly("trygderettenSaksnummer")
+                }
+            }
+
+            (behandling as BehandlingWithOptionalTrygderettenSaksnummer).trygderettenSaksnummer = "2026123"
+            listOf(false, true).forEach { opphevet ->
+                service.validateBehandlingBeforeFinalize(
+                    behandlingId = behandling.id,
+                    nyBehandlingEtterTROpphevet = opphevet,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `alternative successor validation still allows missing number for both optional types`() {
+        optionalBehandlinger().forEach { behandling ->
+            prepare(behandling)
+            every { dokumentRepository.findByBehandlingIdAndMarkertFerdigIsNull(behandling.id) } returns emptySet()
+
+            service.validateTrygderettenbehandlingBeforeNyBehandling(behandling.id)
+        }
+    }
+
+    private fun prepareEntityMetamodel() {
+        val anke = mockk<EntityType<AnkeITrygderettenbehandlingFoer2027>>()
+        val gjenopptak = mockk<EntityType<GjenopptakITrygderettenbehandlingFoer2027>>()
+        val mandatory = mockk<EntityType<AnkebehandlingEtter2027>>()
+        every { anke.javaType } returns AnkeITrygderettenbehandlingFoer2027::class.java
+        every { gjenopptak.javaType } returns GjenopptakITrygderettenbehandlingFoer2027::class.java
+        every { mandatory.javaType } returns AnkebehandlingEtter2027::class.java
+        every { entityManager.metamodel.entities } returns setOf(anke, gjenopptak, mandatory)
+    }
+
     private fun prepare(behandling: Behandling) {
         every { repository.findById(behandling.id) } returns Optional.of(behandling)
         every { innloggetSaksbehandlerService.isKabalOppgavestyringAlleEnheter() } returns false
+        prepareEntityMetamodel()
+        every {
+            repository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
+                trygderettenSaksnummer = any(),
+                behandlingTypes = any(),
+                excludeBehandlingId = any(),
+            )
+        } returns false
     }
 
     private fun optionalBehandlinger(): List<Behandling> =

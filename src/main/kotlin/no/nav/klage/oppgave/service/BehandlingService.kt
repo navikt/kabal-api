@@ -155,6 +155,7 @@ import no.nav.klage.oppgave.exceptions.SectionedValidationErrorWithDetailsExcept
 import no.nav.klage.oppgave.exceptions.ValidationSection
 import no.nav.klage.oppgave.repositories.BehandlingRepository
 import no.nav.klage.oppgave.util.TokenUtil
+import no.nav.klage.oppgave.util.TrygderettenSaksnummer
 import no.nav.klage.oppgave.util.findDateBasedOnTimeUnitTypeAndUnits
 import no.nav.klage.oppgave.util.getLogger
 import no.nav.klage.oppgave.util.getPartIdFromIdentifikator
@@ -538,6 +539,15 @@ class BehandlingService(
                 ValidationSection(
                     section = "dokumenter",
                     properties = dokumentValidationErrors,
+                ),
+            )
+        }
+
+        if (behandling is BehandlingWithOptionalTrygderettenSaksnummer && behandling.trygderettenSaksnummer.isNullOrBlank()) {
+            behandlingValidationErrors.add(
+                InvalidProperty(
+                    field = "trygderettenSaksnummer",
+                    reason = "Sett saksnummeret i Trygderetten før du fullfører behandlingen.",
                 ),
             )
         }
@@ -1627,6 +1637,16 @@ class BehandlingService(
 
         if (behandling !is BehandlingWithOptionalTrygderettenSaksnummer) {
             throw IllegalOperation("Dette feltet kan bare settes i behandlinger med valgfritt saksnummer i Trygderetten")
+        }
+        if (trygderettenSaksnummer != null &&
+            trygderettenSaksnummer != behandling.trygderettenSaksnummer &&
+            TrygderettenSaksnummer.isValid(trygderettenSaksnummer) &&
+            trygderettenSaksnummerIsDuplicate(
+                trygderettenSaksnummer = trygderettenSaksnummer,
+                excludeBehandlingId = behandling.id,
+            )
+        ) {
+            throw IllegalOperation("Saksnummeret i Trygderetten er allerede registrert på en annen behandling.")
         }
         val event =
             behandling.setTrygderettenSaksnummer(
@@ -3374,7 +3394,10 @@ class BehandlingService(
         )
     }
 
-    fun trygderettenSaksnummerIsDuplicate(trygderettenSaksnummer: String): Boolean {
+    fun trygderettenSaksnummerIsDuplicate(
+        trygderettenSaksnummer: String,
+        excludeBehandlingId: UUID? = null,
+    ): Boolean {
         val implementationClasses =
             entityManager.metamodel.entities
                 .map { it.javaType }
@@ -3399,6 +3422,7 @@ class BehandlingService(
         return behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
             trygderettenSaksnummer = trygderettenSaksnummer,
             behandlingTypes = implementationTypes,
+            excludeBehandlingId = excludeBehandlingId,
         )
     }
 
