@@ -21,7 +21,7 @@ import no.nav.klage.oppgave.domain.behandling.AnkebehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingEtterTrygderettenOpphevet
 import no.nav.klage.oppgave.domain.behandling.BehandlingRole
-import no.nav.klage.oppgave.domain.behandling.BehandlingWithOptionalTrygderettenSaksnummer
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingFoer2027
@@ -460,14 +460,14 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
         behandlingRepository.saveAndFlush(behandling)
         testEntityManager.clear()
 
-        val reloaded = behandlingRepository.findById(behandling.id).get() as BehandlingWithOptionalTrygderettenSaksnummer
+        val reloaded = behandlingRepository.findById(behandling.id).get() as BehandlingWithEventualTrygderettenSaksnummer
         assertThat(reloaded.trygderettenSaksnummer).isEqualTo(saksnummer)
         reloaded.trygderettenSaksnummer = null
         testEntityManager.flush()
         testEntityManager.clear()
 
         assertThat(
-            (behandlingRepository.findById(behandling.id).get() as BehandlingWithOptionalTrygderettenSaksnummer)
+            (behandlingRepository.findById(behandling.id).get() as BehandlingWithEventualTrygderettenSaksnummer)
                 .trygderettenSaksnummer,
         ).isNull()
         assertThat(
@@ -655,7 +655,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
                 .map { it.javaType }
                 .filter {
                     BehandlingWithTrygderettenSaksnummer::class.java.isAssignableFrom(it) ||
-                        BehandlingWithOptionalTrygderettenSaksnummer::class.java.isAssignableFrom(it)
+                        BehandlingWithEventualTrygderettenSaksnummer::class.java.isAssignableFrom(it)
                 }
         check(implementationClasses.isNotEmpty()) {
             "No entities implement ${BehandlingWithTrygderettenSaksnummer::class.java.name}"

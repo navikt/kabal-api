@@ -7,7 +7,7 @@ import no.nav.klage.kodeverk.Type
 import no.nav.klage.kodeverk.ytelse.Ytelse
 import no.nav.klage.oppgave.domain.behandling.AnkeITrygderettenbehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
-import no.nav.klage.oppgave.domain.behandling.BehandlingWithOptionalTrygderettenSaksnummer
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.embedded.Klager
 import no.nav.klage.oppgave.domain.behandling.embedded.PartId
@@ -77,7 +77,7 @@ class BehandlingITrygderettenSettersTest {
         }
     }
 
-    private fun optionalBehandlinger(trygderettenSaksnummer: String? = null): List<BehandlingWithOptionalTrygderettenSaksnummer> =
+    private fun optionalBehandlinger(trygderettenSaksnummer: String? = null): List<BehandlingWithEventualTrygderettenSaksnummer> =
         listOf(
             createAnke(trygderettenSaksnummer),
             createGjenopptak(trygderettenSaksnummer),

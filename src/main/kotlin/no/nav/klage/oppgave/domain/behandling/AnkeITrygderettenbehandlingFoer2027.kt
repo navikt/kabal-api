@@ -150,7 +150,7 @@ class AnkeITrygderettenbehandlingFoer2027(
     AnkeITrygderettenbehandling,
     BehandlingITrygderetten,
     BehandlingWithTrygderettenMetadata,
-    BehandlingWithOptionalTrygderettenSaksnummer {
+    BehandlingWithEventualTrygderettenSaksnummer {
     override fun toString(): String =
         "AnkeITrygderettenbehandlingFoer2027(id=$id, " +
             "modified=$modified, " +

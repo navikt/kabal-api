@@ -18,7 +18,7 @@ import no.nav.klage.oppgave.domain.behandling.AnkeITrygderettenbehandlingFoer202
 import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingITrygderetten
-import no.nav.klage.oppgave.domain.behandling.BehandlingWithOptionalTrygderettenSaksnummer
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.embedded.Klager
 import no.nav.klage.oppgave.domain.behandling.embedded.PartId
@@ -87,7 +87,7 @@ class TrygderettenSaksnummerServiceTest {
                     utfoerendeSaksbehandlerIdent = "TEST",
                 )
 
-            assertThat((behandling as BehandlingWithOptionalTrygderettenSaksnummer).trygderettenSaksnummer)
+            assertThat((behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer)
                 .isEqualTo("2026123")
             assertThat(modified).isEqualTo(behandling.modified).isAfter(BASELINE)
             verify(exactly = 1) {
@@ -107,7 +107,7 @@ class TrygderettenSaksnummerServiceTest {
     fun `setter clears optional number and does not publish an event for a repeated null`() {
         val behandling = optionalBehandlinger().first()
         prepare(behandling)
-        (behandling as BehandlingWithOptionalTrygderettenSaksnummer).trygderettenSaksnummer = "2026123"
+        (behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer = "2026123"
 
         val modified =
             service.setTrygderettenSaksnummer(
@@ -140,7 +140,7 @@ class TrygderettenSaksnummerServiceTest {
             )
         }
         assertThat(behandling.modified).isEqualTo(BASELINE)
-        assertThat((behandling as BehandlingWithOptionalTrygderettenSaksnummer).trygderettenSaksnummer).isNull()
+        assertThat((behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer).isNull()
 
         val mandatory = mockk<AnkebehandlingEtter2027>(relaxed = true)
         every { mandatory.feilregistrering } returns null
@@ -170,7 +170,7 @@ class TrygderettenSaksnummerServiceTest {
             )
         }
 
-        assertThat((behandling as BehandlingWithOptionalTrygderettenSaksnummer).trygderettenSaksnummer).isNull()
+        assertThat((behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer).isNull()
         verify(exactly = 0) { publisher.publishEvent(any<BehandlingChangedEvent>()) }
     }
 
@@ -209,7 +209,7 @@ class TrygderettenSaksnummerServiceTest {
                 )
             }
 
-            assertThat((behandling as BehandlingWithOptionalTrygderettenSaksnummer).trygderettenSaksnummer).isNull()
+            assertThat((behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer).isNull()
             assertThat(behandling.modified).isEqualTo(BASELINE)
         }
         verify(exactly = 0) { publisher.publishEvent(any<BehandlingChangedEvent>()) }
@@ -221,7 +221,7 @@ class TrygderettenSaksnummerServiceTest {
     fun `unchanged number returns existing modified without validation or duplicate search`(saksnummer: String?) {
         val behandling = optionalBehandlinger().first()
         prepare(behandling)
-        (behandling as BehandlingWithOptionalTrygderettenSaksnummer).trygderettenSaksnummer = saksnummer
+        (behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer = saksnummer
 
         assertThat(
             service.setTrygderettenSaksnummer(
@@ -251,7 +251,7 @@ class TrygderettenSaksnummerServiceTest {
             every { notificationsClient.getUnreadCount(behandling.id) } returns 0
 
             listOf(null, "", " ").forEach { missingNumber ->
-                (behandling as BehandlingWithOptionalTrygderettenSaksnummer).trygderettenSaksnummer = missingNumber
+                (behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer = missingNumber
                 listOf(false, true).forEach { opphevet ->
                     val exception =
                         assertThrows<SectionedValidationErrorWithDetailsException> {
@@ -271,7 +271,7 @@ class TrygderettenSaksnummerServiceTest {
                 }
             }
 
-            (behandling as BehandlingWithOptionalTrygderettenSaksnummer).trygderettenSaksnummer = "2026123"
+            (behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer = "2026123"
             listOf(false, true).forEach { opphevet ->
                 service.validateBehandlingBeforeFinalize(
                     behandlingId = behandling.id,

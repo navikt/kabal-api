@@ -2,7 +2,7 @@ package no.nav.klage.oppgave.domain.behandling.setters
 
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingITrygderetten
-import no.nav.klage.oppgave.domain.behandling.BehandlingWithOptionalTrygderettenSaksnummer
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.events.BehandlingChangedEvent
 import no.nav.klage.oppgave.domain.events.BehandlingChangedEvent.Change.Companion.createChange
 import no.nav.klage.oppgave.exceptions.IllegalOperation
@@ -10,7 +10,7 @@ import no.nav.klage.oppgave.util.TrygderettenSaksnummer
 import java.time.LocalDateTime
 
 object BehandlingITrygderettenSetters {
-    fun BehandlingWithOptionalTrygderettenSaksnummer.setTrygderettenSaksnummer(
+    fun BehandlingWithEventualTrygderettenSaksnummer.setTrygderettenSaksnummer(
         nyVerdi: String?,
         saksbehandlerident: String,
     ): BehandlingChangedEvent? {

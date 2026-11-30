@@ -150,7 +150,7 @@ class GjenopptakITrygderettenbehandlingFoer2027(
     GjenopptakITrygderettenbehandling,
     BehandlingITrygderetten,
     BehandlingWithTrygderettenMetadata,
-    BehandlingWithOptionalTrygderettenSaksnummer {
+    BehandlingWithEventualTrygderettenSaksnummer {
     override fun toString(): String =
         "GjenopptakITrygderettenbehandlingFoer2027(id=$id, " +
             "modified=$modified, " +

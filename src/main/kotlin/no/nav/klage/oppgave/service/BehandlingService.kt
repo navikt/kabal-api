@@ -62,8 +62,8 @@ import no.nav.klage.oppgave.domain.behandling.AnkeITrygderettenbehandlingFoer202
 import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingITrygderetten
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithKvalitetsvurdering
-import no.nav.klage.oppgave.domain.behandling.BehandlingWithOptionalTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenMetadata
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithVarsletBehandlingstid
@@ -543,7 +543,7 @@ class BehandlingService(
             )
         }
 
-        if (behandling is BehandlingWithOptionalTrygderettenSaksnummer && behandling.trygderettenSaksnummer.isNullOrBlank()) {
+        if (behandling is BehandlingWithEventualTrygderettenSaksnummer && behandling.trygderettenSaksnummer.isNullOrBlank()) {
             behandlingValidationErrors.add(
                 InvalidProperty(
                     field = "trygderettenSaksnummer",
@@ -1635,7 +1635,7 @@ class BehandlingService(
                 ignoreCheckSkrivetilgang = innloggetSaksbehandlerService.isKabalOppgavestyringAlleEnheter(),
             )
 
-        if (behandling !is BehandlingWithOptionalTrygderettenSaksnummer) {
+        if (behandling !is BehandlingWithEventualTrygderettenSaksnummer) {
             throw IllegalOperation("Dette feltet kan bare settes i behandlinger med valgfritt saksnummer i Trygderetten")
         }
         if (trygderettenSaksnummer == behandling.trygderettenSaksnummer) {
@@ -3401,7 +3401,7 @@ class BehandlingService(
                 .map { it.javaType }
                 .filter {
                     BehandlingWithTrygderettenSaksnummer::class.java.isAssignableFrom(it) ||
-                        BehandlingWithOptionalTrygderettenSaksnummer::class.java.isAssignableFrom(it)
+                        BehandlingWithEventualTrygderettenSaksnummer::class.java.isAssignableFrom(it)
                 }
         check(implementationClasses.isNotEmpty()) {
             "No entities implement a Trygderetten saksnummer interface"

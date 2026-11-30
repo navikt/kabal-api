@@ -28,7 +28,7 @@ import no.nav.klage.oppgave.domain.behandling.AnkebehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingEtterTrygderettenOpphevet
 import no.nav.klage.oppgave.domain.behandling.BehandlingITrygderetten
-import no.nav.klage.oppgave.domain.behandling.BehandlingWithOptionalTrygderettenSaksnummer
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenMetadata
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithVarsletBehandlingstid
@@ -608,7 +608,7 @@ class BehandlingMapper(
             trygderettenSaksnummer =
                 when (behandling) {
                     is BehandlingWithTrygderettenSaksnummer -> behandling.trygderettenSaksnummer
-                    is BehandlingWithOptionalTrygderettenSaksnummer -> behandling.trygderettenSaksnummer
+                    is BehandlingWithEventualTrygderettenSaksnummer -> behandling.trygderettenSaksnummer
                     else -> null
                 },
             feilregistrering = behandling.feilregistrering.toView(),
