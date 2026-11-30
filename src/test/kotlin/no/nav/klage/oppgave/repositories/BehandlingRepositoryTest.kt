@@ -451,8 +451,8 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
     }
 
     @ParameterizedTest
-    @MethodSource("optionalTrygderettenTypes")
-    fun `clearing an optional number persists null and removes it from duplicate search`(type: Type) {
+    @MethodSource("eventualSaksnummerITrygderettenTypes")
+    fun `clearing a saksnummer persists null and removes it from duplicate search`(type: Type) {
         val saksnummer = syntheticTrygderettenSaksnummer()
         val behandling = newTrygderettenBehandling(type = type, saksnummer = saksnummer)
         behandlingRepository.saveAndFlush(behandling)
@@ -879,7 +879,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
         private val PAAANKET_VEDTAKSDATO: LocalDate = LocalDate.of(2020, 1, 1)
 
         @JvmStatic
-        fun optionalTrygderettenTypes(): Stream<Type> =
+        fun eventualSaksnummerITrygderettenTypes(): Stream<Type> =
             Stream.of(
                 Type.ANKE_I_TRYGDERETTEN_FOER_2027,
                 Type.BEGJAERING_OM_GJENOPPTAK_I_TRYGDERETTEN_FOER_2027,

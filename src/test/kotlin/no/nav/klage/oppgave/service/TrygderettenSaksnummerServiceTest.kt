@@ -75,7 +75,7 @@ class TrygderettenSaksnummerServiceTest {
     @NullSource
     @ValueSource(strings = ["20260", "not-a-number", "", " ", " 2026123 ", "2026123"])
     fun `setter saves incoming value as supplied without searching for duplicates`(saksnummer: String?) {
-        optionalBehandlinger().forEach { behandling ->
+        behandlingerWithTrygerettenSaksnummer().forEach { behandling ->
             prepare(behandling)
             (behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer = "2026001"
             every {
@@ -113,8 +113,8 @@ class TrygderettenSaksnummerServiceTest {
     }
 
     @Test
-    fun `setter clears optional number and does not publish an event for a repeated null`() {
-        val behandling = optionalBehandlinger().first()
+    fun `setter clears saksnummer and does not publish an event for a repeated null`() {
+        val behandling = behandlingerWithTrygerettenSaksnummer().first()
         prepare(behandling)
         (behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer = "2026123"
 
@@ -154,7 +154,7 @@ class TrygderettenSaksnummerServiceTest {
 
     @Test
     fun `denied write access prevents mutation and events`() {
-        val behandling = optionalBehandlinger().first()
+        val behandling = behandlingerWithTrygerettenSaksnummer().first()
         prepare(behandling)
         every { tilgangService.verifyInnloggetSaksbehandlersSkrivetilgang(behandling) } throws MissingTilgangException("Test")
 
@@ -215,7 +215,7 @@ class TrygderettenSaksnummerServiceTest {
     @NullSource
     @ValueSource(strings = ["2026123", "legacy-invalid-number"])
     fun `unchanged number returns existing modified without validation or duplicate search`(saksnummer: String?) {
-        val behandling = optionalBehandlinger().first()
+        val behandling = behandlingerWithTrygerettenSaksnummer().first()
         prepare(behandling)
         (behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer = saksnummer
 
@@ -235,8 +235,8 @@ class TrygderettenSaksnummerServiceTest {
     }
 
     @Test
-    fun `ordinary and opphevet finalize validation require a number for both optional types`() {
-        optionalBehandlinger().forEach { behandling ->
+    fun `ordinary and opphevet finalize validation require a number for both trygderettenSaksnummer types`() {
+        behandlingerWithTrygerettenSaksnummer().forEach { behandling ->
             prepare(behandling)
             prepareForFinalize(behandling)
 
@@ -278,8 +278,8 @@ class TrygderettenSaksnummerServiceTest {
     }
 
     @Test
-    fun `ordinary and opphevet finalize validation reject invalid number formats for both optional types`() {
-        optionalBehandlinger().forEach { behandling ->
+    fun `ordinary and opphevet finalize validation reject invalid number formats for both trygderettenSaksnummer types`() {
+        behandlingerWithTrygerettenSaksnummer().forEach { behandling ->
             prepare(behandling)
             prepareForFinalize(behandling)
             (behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer = "20260"
@@ -313,8 +313,8 @@ class TrygderettenSaksnummerServiceTest {
     }
 
     @Test
-    fun `ordinary and opphevet finalize validation reject duplicate numbers on both optional types`() {
-        optionalBehandlinger().forEach { behandling ->
+    fun `ordinary and opphevet finalize validation reject duplicate numbers on both trygderettenSaksnummer types`() {
+        behandlingerWithTrygerettenSaksnummer().forEach { behandling ->
             prepare(behandling)
             prepareForFinalize(behandling)
             (behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer = "2026123"
@@ -348,8 +348,8 @@ class TrygderettenSaksnummerServiceTest {
     }
 
     @Test
-    fun `alternative successor validation still allows missing number for both optional types`() {
-        optionalBehandlinger().forEach { behandling ->
+    fun `alternative successor validation still allows missing number for both trygderettenSaksnummer types`() {
+        behandlingerWithTrygerettenSaksnummer().forEach { behandling ->
             prepare(behandling)
             every { dokumentRepository.findByBehandlingIdAndMarkertFerdigIsNull(behandling.id) } returns emptySet()
 
@@ -376,7 +376,7 @@ class TrygderettenSaksnummerServiceTest {
         every { notificationsClient.getUnreadCount(behandling.id) } returns 0
     }
 
-    private fun optionalBehandlinger(): List<Behandling> =
+    private fun behandlingerWithTrygerettenSaksnummer(): List<Behandling> =
         listOf(
             AnkeITrygderettenbehandlingFoer2027(
                 sendtTilTrygderetten = BASELINE,

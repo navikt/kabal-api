@@ -23,8 +23,8 @@ class BehandlingITrygderettenSettersTest {
     private val baseline = LocalDateTime.of(2026, 1, 1, 0, 0)
 
     @Test
-    fun `setting an optional saksnummer updates the entity and returns a change event`() {
-        optionalBehandlinger().forEach { behandling ->
+    fun `setting a saksnummer updates the entity and returns a change event`() {
+        behandlingerWithSaksnummer().forEach { behandling ->
             val event = behandling.setTrygderettenSaksnummer(nyVerdi = "2026123", saksbehandlerident = SAKSBEHANDLERIDENT)
 
             assertThat(behandling.trygderettenSaksnummer).isEqualTo("2026123")
@@ -38,8 +38,8 @@ class BehandlingITrygderettenSettersTest {
     }
 
     @Test
-    fun `clearing an optional saksnummer updates the entity and returns a change event`() {
-        optionalBehandlinger("2026123").forEach { behandling ->
+    fun `clearing a saksnummer updates the entity and returns a change event`() {
+        behandlingerWithSaksnummer("2026123").forEach { behandling ->
             val event = behandling.setTrygderettenSaksnummer(nyVerdi = null, saksbehandlerident = SAKSBEHANDLERIDENT)
 
             assertThat(behandling.trygderettenSaksnummer).isNull()
@@ -53,8 +53,8 @@ class BehandlingITrygderettenSettersTest {
     }
 
     @Test
-    fun `setting the same optional saksnummer returns null without changing modified`() {
-        optionalBehandlinger("2026123").forEach { behandling ->
+    fun `setting the same saksnummer returns null without changing modified`() {
+        behandlingerWithSaksnummer("2026123").forEach { behandling ->
             val event = behandling.setTrygderettenSaksnummer(nyVerdi = "2026123", saksbehandlerident = SAKSBEHANDLERIDENT)
 
             assertThat(event).isNull()
@@ -63,7 +63,7 @@ class BehandlingITrygderettenSettersTest {
         }
     }
 
-    private fun optionalBehandlinger(trygderettenSaksnummer: String? = null): List<BehandlingWithEventualTrygderettenSaksnummer> =
+    private fun behandlingerWithSaksnummer(trygderettenSaksnummer: String? = null): List<BehandlingWithEventualTrygderettenSaksnummer> =
         listOf(
             createAnke(trygderettenSaksnummer),
             createGjenopptak(trygderettenSaksnummer),
