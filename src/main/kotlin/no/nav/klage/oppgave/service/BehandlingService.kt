@@ -1638,12 +1638,13 @@ class BehandlingService(
         if (behandling !is BehandlingWithOptionalTrygderettenSaksnummer) {
             throw IllegalOperation("Dette feltet kan bare settes i behandlinger med valgfritt saksnummer i Trygderetten")
         }
+        if (trygderettenSaksnummer == behandling.trygderettenSaksnummer) {
+            return behandling.modified
+        }
         if (trygderettenSaksnummer != null &&
-            trygderettenSaksnummer != behandling.trygderettenSaksnummer &&
             TrygderettenSaksnummer.isValid(trygderettenSaksnummer) &&
             trygderettenSaksnummerIsDuplicate(
                 trygderettenSaksnummer = trygderettenSaksnummer,
-                excludeBehandlingId = behandling.id,
             )
         ) {
             throw IllegalOperation("Saksnummeret i Trygderetten er allerede registrert på en annen behandling.")
@@ -3394,10 +3395,7 @@ class BehandlingService(
         )
     }
 
-    fun trygderettenSaksnummerIsDuplicate(
-        trygderettenSaksnummer: String,
-        excludeBehandlingId: UUID? = null,
-    ): Boolean {
+    fun trygderettenSaksnummerIsDuplicate(trygderettenSaksnummer: String): Boolean {
         val implementationClasses =
             entityManager.metamodel.entities
                 .map { it.javaType }
@@ -3422,7 +3420,6 @@ class BehandlingService(
         return behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
             trygderettenSaksnummer = trygderettenSaksnummer,
             behandlingTypes = implementationTypes,
-            excludeBehandlingId = excludeBehandlingId,
         )
     }
 

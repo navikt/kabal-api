@@ -31,6 +31,9 @@ import no.nav.klage.oppgave.repositories.BehandlingRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.NullSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.context.ApplicationEventPublisher
 import java.time.LocalDateTime
 import java.util.Optional
@@ -181,7 +184,6 @@ class TrygderettenSaksnummerServiceTest {
                     match {
                         it.toSet() == setOf("anke_i_trygderetten_foer_2027", "gjenopptak_i_trygderetten", "anke_etter_2027")
                     },
-                excludeBehandlingId = null,
             )
         } returns true
 
@@ -196,7 +198,6 @@ class TrygderettenSaksnummerServiceTest {
                 repository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                     trygderettenSaksnummer = "2026123",
                     behandlingTypes = any(),
-                    excludeBehandlingId = behandling.id,
                 )
             } returns true
 
@@ -214,16 +215,18 @@ class TrygderettenSaksnummerServiceTest {
         verify(exactly = 0) { publisher.publishEvent(any<BehandlingChangedEvent>()) }
     }
 
-    @Test
-    fun `unchanged number is a no-op even if the duplicate search would find another row`() {
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = ["2026123", "legacy-invalid-number"])
+    fun `unchanged number returns existing modified without validation or duplicate search`(saksnummer: String?) {
         val behandling = optionalBehandlinger().first()
         prepare(behandling)
-        (behandling as BehandlingWithOptionalTrygderettenSaksnummer).trygderettenSaksnummer = "2026123"
+        (behandling as BehandlingWithOptionalTrygderettenSaksnummer).trygderettenSaksnummer = saksnummer
 
         assertThat(
             service.setTrygderettenSaksnummer(
                 behandlingId = behandling.id,
-                trygderettenSaksnummer = "2026123",
+                trygderettenSaksnummer = saksnummer,
                 utfoerendeSaksbehandlerIdent = "TEST",
             ),
         ).isEqualTo(BASELINE)
@@ -231,7 +234,6 @@ class TrygderettenSaksnummerServiceTest {
             repository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = any(),
                 behandlingTypes = any(),
-                excludeBehandlingId = any(),
             )
             publisher.publishEvent(any<BehandlingChangedEvent>())
         }
@@ -307,7 +309,6 @@ class TrygderettenSaksnummerServiceTest {
             repository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = any(),
                 behandlingTypes = any(),
-                excludeBehandlingId = any(),
             )
         } returns false
     }

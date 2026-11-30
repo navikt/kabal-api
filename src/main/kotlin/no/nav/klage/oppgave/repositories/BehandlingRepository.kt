@@ -68,7 +68,6 @@ interface BehandlingRepository :
                 WHERE trygderetten_saksnummer = :trygderettenSaksnummer
                 AND feilregistrering_registered IS NULL
                 AND behandling_type IN (:behandlingTypes)
-                AND (CAST(:excludeBehandlingId AS uuid) IS NULL OR id <> CAST(:excludeBehandlingId AS uuid))
             )
         """,
         nativeQuery = true,
@@ -76,7 +75,6 @@ interface BehandlingRepository :
     fun existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
         trygderettenSaksnummer: String,
         behandlingTypes: List<String>,
-        excludeBehandlingId: UUID?,
     ): Boolean
 
     fun findByFerdigstillingAvsluttetIsNullAndFerdigstillingAvsluttetAvSaksbehandlerIsNotNullAndFeilregistreringIsNull(): List<Behandling>
