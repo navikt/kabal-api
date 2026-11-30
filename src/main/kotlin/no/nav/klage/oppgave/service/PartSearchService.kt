@@ -13,6 +13,7 @@ import no.nav.klage.oppgave.util.getLogger
 import no.nav.klage.oppgave.util.getPartIdFromIdentifikator
 import org.springframework.resilience.annotation.Retryable
 import org.springframework.stereotype.Service
+import org.springframework.web.reactive.function.client.WebClientResponseException
 
 @Service
 class PartSearchService(
@@ -73,7 +74,12 @@ class PartSearchService(
             }
         }
 
-    @Retryable
+    @Retryable(
+        excludes = [
+            WebClientResponseException.NotFound::class,
+            MissingTilgangException::class,
+        ],
+    )
     fun searchPartWithUtsendingskanal(
         identifikator: String,
         systemUserContext: Boolean = false,

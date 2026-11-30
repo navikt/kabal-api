@@ -15,6 +15,7 @@ import org.springframework.http.MediaType
 import org.springframework.resilience.annotation.Retryable
 import org.springframework.stereotype.Component
 import org.springframework.web.reactive.function.client.WebClient
+import org.springframework.web.reactive.function.client.WebClientResponseException
 import org.springframework.web.reactive.function.client.bodyToMono
 import reactor.core.publisher.Mono
 
@@ -271,7 +272,7 @@ class KlageLookupClient(
                 }.block() ?: throw RuntimeException("Could not get users information for azureGroup $azureGroup")
         }
 
-    @Retryable
+    @Retryable(excludes = [WebClientResponseException.NotFound::class])
     fun getPerson(fnr: String): PersonResponse =
         runWithTimingAndLogging {
             klageLookupWebClient
