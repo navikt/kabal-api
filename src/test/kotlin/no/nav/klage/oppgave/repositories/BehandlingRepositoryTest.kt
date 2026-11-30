@@ -85,7 +85,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
 
     @ParameterizedTest
     @MethodSource("consolidatedBehandlingProvider")
-    fun `consolidated treatments round trip through repository and envers`(
+    fun `consolidated behandlinger round trip through repository and envers`(
         behandling: Behandling,
         expectedClass: Class<out Behandling>,
     ) {
@@ -454,7 +454,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
 
     @ParameterizedTest
     @MethodSource("trygderettenTypes")
-    fun `duplicate search can exclude own treatment but still finds other treatments`(type: Type) {
+    fun `duplicate search can exclude own behandling but still finds other behandlinger`(type: Type) {
         val saksnummer = syntheticTrygderettenSaksnummer()
         val ownBehandling = newTrygderettenBehandling(type = type, saksnummer = saksnummer)
         behandlingRepository.saveAndFlush(ownBehandling)
@@ -612,7 +612,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
     }
 
     @Test
-    fun `approved duplicate check ignores treatment types without Trygderetten number support`() {
+    fun `approved duplicate check ignores behandling types without Trygderetten number support`() {
         val behandling = getKlagebehandling()
         val saksnummer = syntheticTrygderettenSaksnummer()
         behandlingRepository.save(behandling)
@@ -675,7 +675,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
     }
 
     @Test
-    fun `approved duplicate check applies the supplied treatment type filter`() {
+    fun `approved duplicate check applies the supplied behandling type filter`() {
         val saksnummer = syntheticTrygderettenSaksnummer()
         val matchingType =
             checkNotNull(AnkebehandlingEtter2027::class.java.getAnnotation(DiscriminatorValue::class.java)?.value) {
