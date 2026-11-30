@@ -1,7 +1,6 @@
 package no.nav.klage.oppgave.repositories
 
 import com.ninjasquad.springmockk.MockkBean
-import jakarta.persistence.DiscriminatorValue
 import no.nav.klage.dokument.domain.dokumenterunderarbeid.Brevmottaker
 import no.nav.klage.dokument.domain.dokumenterunderarbeid.DokumentUnderArbeidDokarkivReference
 import no.nav.klage.dokument.domain.dokumenterunderarbeid.OpplastetDokumentUnderArbeidAsHoveddokument
@@ -21,8 +20,7 @@ import no.nav.klage.oppgave.domain.behandling.AnkebehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingEtterTrygderettenOpphevet
 import no.nav.klage.oppgave.domain.behandling.BehandlingRole
-import no.nav.klage.oppgave.domain.behandling.BehandlingWithOptionalTrygderettenSaksnummer
-import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenSaksnummer
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.GjenopptaksbehandlingEtter2027
@@ -85,7 +83,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
 
     @ParameterizedTest
     @MethodSource("consolidatedBehandlingProvider")
-    fun `consolidated treatments round trip through repository and envers`(
+    fun `consolidated behandlinger round trip through repository and envers`(
         behandling: Behandling,
         expectedClass: Class<out Behandling>,
     ) {
@@ -453,29 +451,28 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
     }
 
     @ParameterizedTest
-    @MethodSource("optionalTrygderettenTypes")
-    fun `clearing an optional number persists null and removes it from duplicate search`(type: Type) {
+    @MethodSource("eventualSaksnummerITrygderettenTypes")
+    fun `clearing a saksnummer persists null and removes it from duplicate search`(type: Type) {
         val saksnummer = syntheticTrygderettenSaksnummer()
         val behandling = newTrygderettenBehandling(type = type, saksnummer = saksnummer)
         behandlingRepository.saveAndFlush(behandling)
         testEntityManager.clear()
 
-        val reloaded = behandlingRepository.findById(behandling.id).get() as BehandlingWithOptionalTrygderettenSaksnummer
+        val reloaded = behandlingRepository.findById(behandling.id).get() as BehandlingWithEventualTrygderettenSaksnummer
         assertThat(reloaded.trygderettenSaksnummer).isEqualTo(saksnummer)
         reloaded.trygderettenSaksnummer = null
         testEntityManager.flush()
         testEntityManager.clear()
 
         assertThat(
-            (behandlingRepository.findById(behandling.id).get() as BehandlingWithOptionalTrygderettenSaksnummer)
+            (behandlingRepository.findById(behandling.id).get() as BehandlingWithEventualTrygderettenSaksnummer)
                 .trygderettenSaksnummer,
         ).isNull()
         assertThat(
-            behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
+            behandlingRepository.findIdsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = saksnummer,
-                behandlingTypes = trygderettenDiscriminatorValues(),
             ),
-        ).isFalse()
+        ).isEmpty()
     }
 
     @ParameterizedTest
@@ -494,17 +491,57 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
         testEntityManager.clear()
 
         assertThat(
-            behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
+            behandlingRepository.findIdsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = openSaksnummer,
-                behandlingTypes = trygderettenDiscriminatorValues(),
             ),
-        ).isTrue()
+        ).isNotEmpty()
         assertThat(
-            behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
+            behandlingRepository.findIdsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = completedSaksnummer,
-                behandlingTypes = trygderettenDiscriminatorValues(),
             ),
-        ).isTrue()
+        ).isNotEmpty()
+    }
+
+    @ParameterizedTest
+    @MethodSource("trygderettenTypes")
+    fun `approved duplicate lookup returns all matching ids except feilregistrert rows`(type: Type) {
+        val saksnummer = syntheticTrygderettenSaksnummer()
+        val ownBehandling = newTrygderettenBehandling(type = type, saksnummer = saksnummer)
+        behandlingRepository.saveAndFlush(ownBehandling)
+        testEntityManager.clear()
+
+        assertThat(
+            behandlingRepository.findIdsByTrygderettenSaksnummerAndFeilregistreringIsNull(
+                trygderettenSaksnummer = saksnummer,
+            ),
+        ).containsExactly(ownBehandling.id)
+        behandlingRepository.saveAndFlush(
+            newTrygderettenBehandling(
+                type = Type.ANKE_ETTER_2027,
+                saksnummer = saksnummer,
+                feilregistrert = true,
+            ),
+        )
+        testEntityManager.clear()
+        assertThat(
+            behandlingRepository.findIdsByTrygderettenSaksnummerAndFeilregistreringIsNull(
+                trygderettenSaksnummer = saksnummer,
+            ),
+        ).containsExactly(ownBehandling.id)
+
+        val completedBehandling =
+            newTrygderettenBehandling(
+                type = Type.BEGJAERING_OM_GJENOPPTAK_I_TRYGDERETTEN_ETTER_2027,
+                saksnummer = saksnummer,
+                completed = true,
+            )
+        behandlingRepository.saveAndFlush(completedBehandling)
+        testEntityManager.clear()
+        assertThat(
+            behandlingRepository.findIdsByTrygderettenSaksnummerAndFeilregistreringIsNull(
+                trygderettenSaksnummer = saksnummer,
+            ),
+        ).containsExactlyInAnyOrder(ownBehandling.id, completedBehandling.id)
     }
 
     @ParameterizedTest
@@ -517,11 +554,10 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
         testEntityManager.clear()
 
         assertThat(
-            behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
+            behandlingRepository.findIdsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = saksnummer,
-                behandlingTypes = trygderettenDiscriminatorValues(),
             ),
-        ).isFalse()
+        ).isEmpty()
     }
 
     @Test
@@ -542,25 +578,23 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
         testEntityManager.clear()
 
         assertThat(
-            behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
+            behandlingRepository.findIdsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = saksnummer,
-                behandlingTypes = trygderettenDiscriminatorValues(),
             ),
-        ).isTrue()
+        ).isNotEmpty()
     }
 
     @Test
     fun `approved duplicate check returns false when no row matches`() {
         assertThat(
-            behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
+            behandlingRepository.findIdsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = syntheticTrygderettenSaksnummer(),
-                behandlingTypes = trygderettenDiscriminatorValues(),
             ),
-        ).isFalse()
+        ).isEmpty()
     }
 
     @Test
-    fun `approved duplicate check ignores treatment types without Trygderetten number support`() {
+    fun `duplicate lookup returns a number from a behandling without Trygderetten number support`() {
         val behandling = getKlagebehandling()
         val saksnummer = syntheticTrygderettenSaksnummer()
         behandlingRepository.save(behandling)
@@ -573,11 +607,10 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
         testEntityManager.clear()
 
         assertThat(
-            behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
+            behandlingRepository.findIdsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = saksnummer,
-                behandlingTypes = trygderettenDiscriminatorValues(),
             ),
-        ).isFalse()
+        ).containsExactly(behandling.id)
     }
 
     @ParameterizedTest
@@ -594,82 +627,19 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
         testEntityManager.clear()
 
         assertThat(
-            behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
+            behandlingRepository.findIdsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = queriedSaksnummer,
-                behandlingTypes = trygderettenDiscriminatorValues(),
             ),
-        ).isFalse()
+        ).isEmpty()
     }
 
     @Test
     fun `approved duplicate check treats an injection-like value as ordinary unmatched input`() {
         assertThat(
-            behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
+            behandlingRepository.findIdsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = "' OR 1=1 --",
-                behandlingTypes = trygderettenDiscriminatorValues(),
             ),
-        ).isFalse()
-    }
-
-    @Test
-    fun `Trygderetten number implementors have usable unique discriminator values`() {
-        val discriminatorValues = trygderettenDiscriminatorValues()
-
-        assertThat(discriminatorValues).doesNotHaveDuplicates()
-        assertThat(discriminatorValues).allSatisfy { assertThat(it).isNotBlank() }
-    }
-
-    @Test
-    fun `approved duplicate check applies the supplied treatment type filter`() {
-        val saksnummer = syntheticTrygderettenSaksnummer()
-        val matchingType =
-            checkNotNull(AnkebehandlingEtter2027::class.java.getAnnotation(DiscriminatorValue::class.java)?.value) {
-                "Missing @DiscriminatorValue on ${AnkebehandlingEtter2027::class.java.name}"
-            }
-        check(matchingType.isNotBlank()) {
-            "Blank @DiscriminatorValue on ${AnkebehandlingEtter2027::class.java.name}"
-        }
-        behandlingRepository.save(newTrygderettenBehandling(type = Type.ANKE_ETTER_2027, saksnummer = saksnummer))
-        testEntityManager.flush()
-        testEntityManager.clear()
-
-        val discriminatorValues = trygderettenDiscriminatorValues()
-        assertThat(discriminatorValues).contains(matchingType)
-        assertThat(
-            behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
-                trygderettenSaksnummer = saksnummer,
-                behandlingTypes = discriminatorValues.filterNot { it == matchingType },
-            ),
-        ).isFalse()
-        assertThat(
-            behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
-                trygderettenSaksnummer = saksnummer,
-                behandlingTypes = listOf(matchingType),
-            ),
-        ).isTrue()
-    }
-
-    private fun trygderettenDiscriminatorValues(): List<String> {
-        val implementationClasses =
-            testEntityManager.entityManager.metamodel.entities
-                .map { it.javaType }
-                .filter {
-                    BehandlingWithTrygderettenSaksnummer::class.java.isAssignableFrom(it) ||
-                        BehandlingWithOptionalTrygderettenSaksnummer::class.java.isAssignableFrom(it)
-                }
-        check(implementationClasses.isNotEmpty()) {
-            "No entities implement ${BehandlingWithTrygderettenSaksnummer::class.java.name}"
-        }
-        return implementationClasses.map { implementationClass ->
-            val discriminatorValue =
-                checkNotNull(implementationClass.getAnnotation(DiscriminatorValue::class.java)?.value) {
-                    "Missing @DiscriminatorValue on ${implementationClass.name}"
-                }
-            check(discriminatorValue.isNotBlank()) {
-                "Blank @DiscriminatorValue on ${implementationClass.name}"
-            }
-            discriminatorValue
-        }
+        ).isEmpty()
     }
 
     private fun newTrygderettenBehandling(
@@ -909,7 +879,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
         private val PAAANKET_VEDTAKSDATO: LocalDate = LocalDate.of(2020, 1, 1)
 
         @JvmStatic
-        fun optionalTrygderettenTypes(): Stream<Type> =
+        fun eventualSaksnummerITrygderettenTypes(): Stream<Type> =
             Stream.of(
                 Type.ANKE_I_TRYGDERETTEN_FOER_2027,
                 Type.BEGJAERING_OM_GJENOPPTAK_I_TRYGDERETTEN_FOER_2027,

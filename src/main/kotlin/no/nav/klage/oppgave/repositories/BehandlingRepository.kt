@@ -62,20 +62,14 @@ interface BehandlingRepository :
 
     @Query(
         value = """
-            SELECT EXISTS (
-                SELECT 1
-                FROM klage.behandling
-                WHERE trygderetten_saksnummer = :trygderettenSaksnummer
-                AND feilregistrering_registered IS NULL
-                AND behandling_type IN (:behandlingTypes)
-            )
+            SELECT id
+            FROM klage.behandling
+            WHERE trygderetten_saksnummer = :trygderettenSaksnummer
+            AND feilregistrering_registered IS NULL
         """,
         nativeQuery = true,
     )
-    fun existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
-        trygderettenSaksnummer: String,
-        behandlingTypes: List<String>,
-    ): Boolean
+    fun findIdsByTrygderettenSaksnummerAndFeilregistreringIsNull(trygderettenSaksnummer: String): List<UUID>
 
     fun findByFerdigstillingAvsluttetIsNullAndFerdigstillingAvsluttetAvSaksbehandlerIsNotNullAndFeilregistreringIsNull(): List<Behandling>
 

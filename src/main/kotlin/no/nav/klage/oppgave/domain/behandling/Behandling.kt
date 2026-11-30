@@ -623,7 +623,7 @@ interface BehandlingWithTrygderettenSaksnummer {
     var trygderettenSaksnummer: String
 }
 
-interface BehandlingWithOptionalTrygderettenSaksnummer {
+interface BehandlingWithEventualTrygderettenSaksnummer {
     /**
      * Year + counter, e.g. 2027123. Kabal-document uses it as saksaar and sakssekvensnummer in the avtalemelding.
      */

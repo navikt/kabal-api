@@ -7,16 +7,14 @@ import no.nav.klage.kodeverk.Type
 import no.nav.klage.kodeverk.ytelse.Ytelse
 import no.nav.klage.oppgave.domain.behandling.AnkeITrygderettenbehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
-import no.nav.klage.oppgave.domain.behandling.BehandlingWithOptionalTrygderettenSaksnummer
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.embedded.Klager
 import no.nav.klage.oppgave.domain.behandling.embedded.PartId
 import no.nav.klage.oppgave.domain.behandling.embedded.SakenGjelder
 import no.nav.klage.oppgave.domain.behandling.setters.BehandlingITrygderettenSetters.setTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.events.BehandlingChangedEvent
-import no.nav.klage.oppgave.exceptions.IllegalOperation
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import java.time.LocalDateTime
 import java.util.UUID
@@ -25,8 +23,8 @@ class BehandlingITrygderettenSettersTest {
     private val baseline = LocalDateTime.of(2026, 1, 1, 0, 0)
 
     @Test
-    fun `setting an optional saksnummer updates the entity and returns a change event`() {
-        optionalBehandlinger().forEach { behandling ->
+    fun `setting a saksnummer updates the entity and returns a change event`() {
+        behandlingerWithSaksnummer().forEach { behandling ->
             val event = behandling.setTrygderettenSaksnummer(nyVerdi = "2026123", saksbehandlerident = SAKSBEHANDLERIDENT)
 
             assertThat(behandling.trygderettenSaksnummer).isEqualTo("2026123")
@@ -40,8 +38,8 @@ class BehandlingITrygderettenSettersTest {
     }
 
     @Test
-    fun `clearing an optional saksnummer updates the entity and returns a change event`() {
-        optionalBehandlinger("2026123").forEach { behandling ->
+    fun `clearing a saksnummer updates the entity and returns a change event`() {
+        behandlingerWithSaksnummer("2026123").forEach { behandling ->
             val event = behandling.setTrygderettenSaksnummer(nyVerdi = null, saksbehandlerident = SAKSBEHANDLERIDENT)
 
             assertThat(behandling.trygderettenSaksnummer).isNull()
@@ -55,8 +53,8 @@ class BehandlingITrygderettenSettersTest {
     }
 
     @Test
-    fun `setting the same optional saksnummer returns null without changing modified`() {
-        optionalBehandlinger("2026123").forEach { behandling ->
+    fun `setting the same saksnummer returns null without changing modified`() {
+        behandlingerWithSaksnummer("2026123").forEach { behandling ->
             val event = behandling.setTrygderettenSaksnummer(nyVerdi = "2026123", saksbehandlerident = SAKSBEHANDLERIDENT)
 
             assertThat(event).isNull()
@@ -65,19 +63,7 @@ class BehandlingITrygderettenSettersTest {
         }
     }
 
-    @Test
-    fun `invalid optional saksnummer throws without changing entity state`() {
-        optionalBehandlinger("2026123").forEach { behandling ->
-            assertThatThrownBy {
-                behandling.setTrygderettenSaksnummer(nyVerdi = "ugyldig", saksbehandlerident = SAKSBEHANDLERIDENT)
-            }.isInstanceOf(IllegalOperation::class.java)
-
-            assertThat(behandling.trygderettenSaksnummer).isEqualTo("2026123")
-            assertThat((behandling as Behandling).modified).isEqualTo(baseline)
-        }
-    }
-
-    private fun optionalBehandlinger(trygderettenSaksnummer: String? = null): List<BehandlingWithOptionalTrygderettenSaksnummer> =
+    private fun behandlingerWithSaksnummer(trygderettenSaksnummer: String? = null): List<BehandlingWithEventualTrygderettenSaksnummer> =
         listOf(
             createAnke(trygderettenSaksnummer),
             createGjenopptak(trygderettenSaksnummer),

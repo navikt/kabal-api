@@ -1,7 +1,5 @@
 package no.nav.klage.oppgave.service
 
-import jakarta.persistence.DiscriminatorValue
-import jakarta.persistence.EntityManager
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock
 import no.nav.klage.dokument.api.view.JournalfoertDokumentReference
 import no.nav.klage.dokument.domain.SmartDocumentAccessBehandlingEvent
@@ -62,10 +60,9 @@ import no.nav.klage.oppgave.domain.behandling.AnkeITrygderettenbehandlingFoer202
 import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingITrygderetten
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithKvalitetsvurdering
-import no.nav.klage.oppgave.domain.behandling.BehandlingWithOptionalTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenMetadata
-import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithVarsletBehandlingstid
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingFoer2027
@@ -155,6 +152,7 @@ import no.nav.klage.oppgave.exceptions.SectionedValidationErrorWithDetailsExcept
 import no.nav.klage.oppgave.exceptions.ValidationSection
 import no.nav.klage.oppgave.repositories.BehandlingRepository
 import no.nav.klage.oppgave.util.TokenUtil
+import no.nav.klage.oppgave.util.TrygderettenSaksnummer
 import no.nav.klage.oppgave.util.findDateBasedOnTimeUnitTypeAndUnits
 import no.nav.klage.oppgave.util.getLogger
 import no.nav.klage.oppgave.util.getPartIdFromIdentifikator
@@ -198,7 +196,6 @@ class BehandlingService(
     private val kodeverkService: KodeverkService,
     private val klageNotificationsApiClient: KlageNotificationsApiClient,
     private val schedulerHealthGate: SchedulerHealthGate,
-    private val entityManager: EntityManager,
 ) {
     companion object {
         @Suppress("JAVA_CLASS_ON_COMPANION")
@@ -540,6 +537,36 @@ class BehandlingService(
                     properties = dokumentValidationErrors,
                 ),
             )
+        }
+
+        if (behandling is BehandlingWithEventualTrygderettenSaksnummer) {
+            val saksnummer = behandling.trygderettenSaksnummer
+            val reason =
+                when {
+                    saksnummer.isNullOrBlank() -> {
+                        "Sett saksnummeret i Trygderetten før du fullfører behandlingen."
+                    }
+
+                    !TrygderettenSaksnummer.isValid(saksnummer) -> {
+                        "Saksnummeret i Trygderetten er ugyldig. Bruk årstall etterfulgt av et løpenummer større enn null."
+                    }
+
+                    trygderettenSaksnummerIsDuplicate(trygderettenSaksnummer = saksnummer, excludeBehandlingId = behandling.id) -> {
+                        "Saksnummeret i Trygderetten er allerede registrert på en annen behandling."
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
+            if (reason != null) {
+                behandlingValidationErrors.add(
+                    InvalidProperty(
+                        field = "trygderettenSaksnummer",
+                        reason = reason,
+                    ),
+                )
+            }
         }
 
         if (behandling.utfall == null) {
@@ -1625,8 +1652,11 @@ class BehandlingService(
                 ignoreCheckSkrivetilgang = innloggetSaksbehandlerService.isKabalOppgavestyringAlleEnheter(),
             )
 
-        if (behandling !is BehandlingWithOptionalTrygderettenSaksnummer) {
+        if (behandling !is BehandlingWithEventualTrygderettenSaksnummer) {
             throw IllegalOperation("Dette feltet kan bare settes i behandlinger med valgfritt saksnummer i Trygderetten")
+        }
+        if (trygderettenSaksnummer == behandling.trygderettenSaksnummer) {
+            return behandling.modified
         }
         val event =
             behandling.setTrygderettenSaksnummer(
@@ -3374,33 +3404,13 @@ class BehandlingService(
         )
     }
 
-    fun trygderettenSaksnummerIsDuplicate(trygderettenSaksnummer: String): Boolean {
-        val implementationClasses =
-            entityManager.metamodel.entities
-                .map { it.javaType }
-                .filter {
-                    BehandlingWithTrygderettenSaksnummer::class.java.isAssignableFrom(it) ||
-                        BehandlingWithOptionalTrygderettenSaksnummer::class.java.isAssignableFrom(it)
-                }
-        check(implementationClasses.isNotEmpty()) {
-            "No entities implement a Trygderetten saksnummer interface"
-        }
-        val implementationTypes =
-            implementationClasses.map { implementationClass ->
-                val discriminatorValue =
-                    checkNotNull(implementationClass.getAnnotation(DiscriminatorValue::class.java)?.value) {
-                        "Missing @DiscriminatorValue on ${implementationClass.name}"
-                    }
-                check(discriminatorValue.isNotBlank()) {
-                    "Blank @DiscriminatorValue on ${implementationClass.name}"
-                }
-                discriminatorValue
-            }
-        return behandlingRepository.existsByTrygderettenSaksnummerAndFeilregistreringIsNull(
-            trygderettenSaksnummer = trygderettenSaksnummer,
-            behandlingTypes = implementationTypes,
-        )
-    }
+    fun trygderettenSaksnummerIsDuplicate(
+        trygderettenSaksnummer: String,
+        excludeBehandlingId: UUID? = null,
+    ): Boolean =
+        behandlingRepository
+            .findIdsByTrygderettenSaksnummerAndFeilregistreringIsNull(trygderettenSaksnummer)
+            .any { it != excludeBehandlingId }
 
     fun gosysOppgaveIsDuplicate(gosysOppgaveId: Long): Boolean =
         behandlingRepository

@@ -26,7 +26,7 @@ import no.nav.klage.oppgave.clients.kabaldocument.model.request.Tilleggsopplysni
 import no.nav.klage.oppgave.clients.kabaldocument.model.request.TrygderettenMetadataInput
 import no.nav.klage.oppgave.clients.klageunleashproxy.KlageUnleashProxyClient
 import no.nav.klage.oppgave.domain.behandling.Behandling
-import no.nav.klage.oppgave.domain.behandling.BehandlingWithOptionalTrygderettenSaksnummer
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenMetadata
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingEtter2027
@@ -272,7 +272,7 @@ class KabalDocumentMapper(
                 trygderettenSaksnummer =
                     when (behandling) {
                         is BehandlingWithTrygderettenSaksnummer -> behandling.trygderettenSaksnummer
-                        is BehandlingWithOptionalTrygderettenSaksnummer -> behandling.trygderettenSaksnummer
+                        is BehandlingWithEventualTrygderettenSaksnummer -> behandling.trygderettenSaksnummer
                         else -> null
                     },
                 representant =
