@@ -1,0 +1,1 @@
+CREATE INDEX behandling_trygderetten_saksnummer_idx ON klage.behandling (trygderetten_saksnummer);
