@@ -27,7 +27,12 @@ data class OppgaveView(
     val datoSendtTilTR: LocalDate?,
     val varsletFrist: LocalDate?,
     val timesPreviouslyExtended: Int,
+    val sakenGjelderBeskyttetStatusList: List<PartStatus>,
 ) {
+    data class PartStatus(
+        val status: BehandlingDetaljerView.PartStatus.Status,
+    )
+
     data class SattPaaVent(
         val from: LocalDate,
         val to: LocalDate,
