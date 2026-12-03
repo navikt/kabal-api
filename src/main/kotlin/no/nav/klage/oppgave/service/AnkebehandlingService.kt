@@ -32,6 +32,7 @@ class AnkebehandlingService(
     private val applicationEventPublisher: ApplicationEventPublisher,
     @Value($$"${SYSTEMBRUKER_IDENT}") private val systembrukerIdent: String,
     private val kakaVersionUtil: KakaVersionUtil,
+    private val kantService: KantService,
 ) {
     companion object {
         @Suppress("JAVA_CLASS_ON_COMPANION")
@@ -178,6 +179,7 @@ class AnkebehandlingService(
             )
 
         ankebehandling.addMottakDokument(mottakDokumentSet = mottak.mottakDokument)
+        ankebehandling.kantReference = kantService.createSaksdataInKant(ankebehandling).id
 
         logger.debug("Created ankebehandling etter 2027 {}", ankebehandling.id)
 
@@ -326,6 +328,7 @@ class AnkebehandlingService(
                     initiatingSystem = Behandling.InitiatingSystem.KABAL,
                 ),
             )
+        ankebehandling.kantReference = kantService.createSaksdataInKant(ankebehandling).id
         logger.debug(
             "Created ankebehandlingEtter2027 {} from ankeITrygderettenbehandlingEtter2027 {}",
             ankebehandling.id,

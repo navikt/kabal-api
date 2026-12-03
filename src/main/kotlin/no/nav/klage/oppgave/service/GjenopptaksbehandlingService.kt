@@ -29,6 +29,7 @@ class GjenopptaksbehandlingService(
     private val behandlingService: BehandlingService,
     private val applicationEventPublisher: ApplicationEventPublisher,
     private val kakaApiGateway: KakaApiGateway,
+    private val kantService: KantService,
     @Value($$"${SYSTEMBRUKER_IDENT}") private val systembrukerIdent: String,
     private val kakaVersionUtil: KakaVersionUtil,
 ) {
@@ -192,6 +193,7 @@ class GjenopptaksbehandlingService(
                 ),
             )
 
+        gjenopptaksbehandling.kantReference = kantService.createSaksdataInKant(gjenopptaksbehandling).id
         gjenopptaksbehandling.addMottakDokument(mottakDokumentSet = mottak.mottakDokument)
 
         logger.debug("Created {} with id {}", gjenopptaksbehandling.javaClass.name, gjenopptaksbehandling.id)
@@ -358,6 +360,8 @@ class GjenopptaksbehandlingService(
                     trygderettenSaksnummer = gjenopptakITrygderettenbehandlingEtter2027.trygderettenSaksnummer,
                 ),
             )
+
+        gjenopptaksbehandling.kantReference = kantService.createSaksdataInKant(gjenopptaksbehandling).id
 
         logger.debug(
             "Created gjenopptaksbehandlingEtter2027 {} from gjenopptakITrygderettenbehandlingEtter2027 {}",
