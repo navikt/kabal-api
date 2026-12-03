@@ -21,6 +21,7 @@ import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.AnkebehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingEtterTrygderettenOpphevet
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithKantReference
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.GjenopptaksbehandlingEtter2027
@@ -41,6 +42,7 @@ import no.nav.klage.oppgave.service.BehandlingService
 import no.nav.klage.oppgave.service.GjenopptakITrygderettenbehandlingService
 import no.nav.klage.oppgave.service.GjenopptaksbehandlingService
 import no.nav.klage.oppgave.service.GosysOppgaveService
+import no.nav.klage.oppgave.service.KantService
 import no.nav.klage.oppgave.service.KlankeService
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -60,6 +62,7 @@ import java.util.UUID
 
 class BehandlingAvslutningServiceTest {
     private val behandlingService = mockk<BehandlingService>()
+    private val kantService = mockk<KantService>(relaxed = true)
     private val ankeITrygderettenbehandlingService = mockk<AnkeITrygderettenbehandlingService>(relaxed = true)
     private val behandlingEtterTrygderettenOpphevetService =
         mockk<BehandlingEtterTrygderettenOpphevetService>(relaxed = true)
@@ -78,6 +81,7 @@ class BehandlingAvslutningServiceTest {
         BehandlingAvslutningService(
             kafkaEventRepository = kafkaEventRepository,
             behandlingService = behandlingService,
+            kantService = kantService,
             applicationEventPublisher = applicationEventPublisher,
             dokumentUnderArbeidCommonService = dokumentUnderArbeidCommonService,
             ankeITrygderettenbehandlingService = ankeITrygderettenbehandlingService,
@@ -116,7 +120,8 @@ class BehandlingAvslutningServiceTest {
     @Test
     fun `Throws exception if already closed`() {
         val behandling =
-            mockk<Klagebehandling>(relaxed = true) {
+            mockk<AnkebehandlingEtter2027>(relaxed = true) {
+                every { id } returns behandlingId
                 every { ferdigstilling } returns mockk { every { avsluttet } returns now }
             }
 
@@ -125,6 +130,7 @@ class BehandlingAvslutningServiceTest {
         assertThrows<BehandlingAvsluttetException> {
             behandlingAvslutningService.avsluttBehandling(behandlingId)
         }
+        verify(exactly = 0) { kantService.finalizeSaksdata(any()) }
     }
 
     @Nested
@@ -3741,6 +3747,92 @@ class BehandlingAvslutningServiceTest {
     @Nested
     @TestInstance(TestInstance.Lifecycle.PER_CLASS)
     inner class KafkaEventPerUtfall {
+        fun kantTypes(): List<Type> =
+            listOf(
+                Type.ANKE_ETTER_2027,
+                Type.ANKE_I_TRYGDERETTEN_ETTER_2027,
+                Type.BEGJAERING_OM_GJENOPPTAK_ETTER_2027,
+                Type.BEGJAERING_OM_GJENOPPTAK_I_TRYGDERETTEN_ETTER_2027,
+            )
+
+        fun typesWithoutKantReference(): List<Type> =
+            listOf(
+                Type.KLAGE,
+                Type.ANKE_FOER_2027,
+                Type.ANKE_I_TRYGDERETTEN_FOER_2027,
+                Type.BEHANDLING_ETTER_TRYGDERETTEN_OPPHEVET,
+                Type.OMGJOERINGSKRAV,
+                Type.BEGJAERING_OM_GJENOPPTAK_FOER_2027,
+                Type.BEGJAERING_OM_GJENOPPTAK_I_TRYGDERETTEN_FOER_2027,
+            )
+
+        @ParameterizedTest
+        @MethodSource("kantTypes")
+        fun `Kant data is finalized for all supported behandling types`(type: Type) {
+            val behandling = createBehandling(type = type, utfall = typeToUtfall.getValue(type).first())
+            every { behandlingService.getBehandlingEagerForReadWithoutCheckForAccess(any()) } returns behandling
+
+            behandlingAvslutningService.avsluttBehandling(behandlingId)
+
+            verify(exactly = 1) { kantService.finalizeSaksdata(behandling as BehandlingWithKantReference) }
+        }
+
+        @ParameterizedTest
+        @MethodSource("typesWithoutKantReference")
+        fun `Kant data is not finalized for behandling types without Kant reference`(type: Type) {
+            val behandling = createBehandling(type = type, utfall = typeToUtfall.getValue(type).first())
+            every { behandlingService.getBehandlingEagerForReadWithoutCheckForAccess(any()) } returns behandling
+
+            behandlingAvslutningService.avsluttBehandling(behandlingId)
+
+            verify(exactly = 0) { kantService.finalizeSaksdata(any()) }
+        }
+
+        @Test
+        fun `Kant data is finalized before behandling side effects and completion event`() {
+            val behandling = createBehandling(type = Type.ANKE_ETTER_2027, utfall = Utfall.DELVIS_MEDHOLD)
+            val orderedCalls = mutableListOf<String>()
+            every { behandlingService.getBehandlingEagerForReadWithoutCheckForAccess(any()) } returns behandling
+            every { kantService.finalizeSaksdata(behandling as BehandlingWithKantReference) } answers {
+                orderedCalls += "kant"
+            }
+            every { ankeITrygderettenbehandlingService.createAnkeITrygderettenbehandlingEtter2027(any()) } answers {
+                orderedCalls += "behandling"
+                mockk(relaxed = true)
+            }
+            every { kafkaEventRepository.save(any()) } answers {
+                orderedCalls += "completion"
+                mockk()
+            }
+            every { applicationEventPublisher.publishEvent(any<Any>()) } answers {
+                orderedCalls += "event"
+            }
+
+            behandlingAvslutningService.avsluttBehandling(behandlingId)
+
+            assertEquals(listOf("kant", "behandling", "completion", "event"), orderedCalls)
+        }
+
+        @Test
+        fun `Kant finalization failure prevents treatment side effects and completion`() {
+            val behandling = createBehandling(type = Type.ANKE_ETTER_2027, utfall = Utfall.DELVIS_MEDHOLD)
+            every { behandlingService.getBehandlingEagerForReadWithoutCheckForAccess(any()) } returns behandling
+            every {
+                kantService.finalizeSaksdata(behandling as BehandlingWithKantReference)
+            } throws IllegalStateException("Kant unavailable")
+
+            assertThrows<IllegalStateException> {
+                behandlingAvslutningService.avsluttBehandling(behandlingId)
+            }
+
+            verify(exactly = 0) {
+                ankeITrygderettenbehandlingService.createAnkeITrygderettenbehandlingEtter2027(any())
+            }
+            verify(exactly = 0) { kafkaEventRepository.save(any()) }
+            verify(exactly = 0) { applicationEventPublisher.publishEvent(any()) }
+            verify(exactly = 0) { behandling.ferdigstilling = any() }
+        }
+
         private val expectedKafkaEventsByType =
             mapOf(
                 Type.KLAGE to
