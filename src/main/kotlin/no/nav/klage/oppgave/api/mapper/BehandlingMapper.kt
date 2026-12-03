@@ -29,6 +29,7 @@ import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingEtterTrygderettenOpphevet
 import no.nav.klage.oppgave.domain.behandling.BehandlingITrygderetten
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderettenSaksnummer
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithKantReference
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenMetadata
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithVarsletBehandlingstid
@@ -524,6 +525,7 @@ class BehandlingMapper(
             fagsystemId = ankebehandling.fagsystem.id,
             paaanketVedtaksdato = ankebehandling.paaanketVedtaksdato,
             forsterketRett = ankebehandling.forsterketRett,
+            kantReference = ankebehandling.kantReference,
             trygderettenSaksnummer = (ankebehandling as? BehandlingWithTrygderettenSaksnummer)?.trygderettenSaksnummer,
             relevantDocumentIdList =
                 ankebehandling.saksdokumenter
@@ -605,6 +607,7 @@ class BehandlingMapper(
             kjennelseMottatt = behandling.kjennelseMottatt,
             paaanketVedtaksdato = (behandling as BehandlingWithTrygderettenMetadata).paaanketVedtaksdato,
             forsterketRett = behandling.forsterketRett,
+            kantReference = (behandling as? BehandlingWithKantReference)?.kantReference,
             trygderettenSaksnummer =
                 when (behandling) {
                     is BehandlingWithTrygderettenSaksnummer -> behandling.trygderettenSaksnummer
@@ -873,6 +876,7 @@ class BehandlingMapper(
             fagsystemId = gjenopptaksbehandling.fagsystem.id,
             paaanketVedtaksdato = gjenopptaksbehandling.paaanketVedtaksdato,
             forsterketRett = gjenopptaksbehandling.forsterketRett,
+            kantReference = gjenopptaksbehandling.kantReference,
             trygderettenSaksnummer = (gjenopptaksbehandling as? BehandlingWithTrygderettenSaksnummer)?.trygderettenSaksnummer,
             relevantDocumentIdList =
                 gjenopptaksbehandling.saksdokumenter

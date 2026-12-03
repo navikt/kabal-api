@@ -56,7 +56,7 @@ class GjenopptakITrygderettenbehandlingEtter2027(
     @Column(name = "ny_behandling_etter_tr_opphevet")
     override var nyBehandlingEtterTROpphevet: LocalDateTime? = null,
     @Column(name = "kant_reference")
-    override var kantReference: UUID? = null,
+    override var kantReference: UUID,
     // Common properties
     id: UUID = UUID.randomUUID(),
     previousBehandlingId: UUID?,

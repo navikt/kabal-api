@@ -230,12 +230,6 @@ class DevOnlyAdminController(
         return tokenUtil.getCurrentTokenType().toString()
     }
 
-    @GetMapping("/backfill-kant")
-    fun backfillKant() {
-        logger.debug("backfillKant is called")
-        adminService.backfillKant()
-    }
-
 //    }
 //    @Scheduled(cron = "0 */2 * * * *")
 //    @SchedulerLock(name = "devTest")

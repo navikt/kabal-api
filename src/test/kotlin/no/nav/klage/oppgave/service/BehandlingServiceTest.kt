@@ -844,6 +844,7 @@ class BehandlingServiceTest : PostgresIntegrationTestBase() {
 
         val behandling =
             AnkebehandlingEtter2027(
+                kantReference = UUID.randomUUID(),
                 paaanketVedtaksdato = null,
                 trygderettenSaksnummer = "TR-123",
                 klageBehandlendeEnhet = "enhet",

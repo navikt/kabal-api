@@ -55,7 +55,7 @@ class GjenopptaksbehandlingEtter2027(
     @Column(name = "klage_behandlende_enhet", nullable = false)
     override val klageBehandlendeEnhet: String,
     @Column(name = "kant_reference")
-    override var kantReference: UUID? = null,
+    override var kantReference: UUID,
     @Column(name = "kaka_kvalitetsvurdering_id")
     override var kakaKvalitetsvurderingId: UUID?,
     @Column(name = "kaka_kvalitetsvurdering_version", nullable = false)

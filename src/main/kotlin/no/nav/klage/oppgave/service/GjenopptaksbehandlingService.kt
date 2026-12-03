@@ -20,6 +20,7 @@ import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import java.time.LocalDate
 import java.time.Period
+import java.util.UUID
 
 @Service
 class GjenopptaksbehandlingService(
@@ -145,6 +146,7 @@ class GjenopptaksbehandlingService(
                 ?: error(
                     "Mottak with kildereferanse ${mottak.kildeReferanse} for gjenopptak etter 2027 is missing saksnummer fra Trygderetten.",
                 )
+        val behandlingId = UUID.randomUUID()
 
         val gjenopptaksbehandling =
             gjenopptaksbehandlingEtter2027Repository.save(
@@ -190,10 +192,18 @@ class GjenopptaksbehandlingService(
                             )
                         },
                     trygderettenSaksnummer = trygderettenSaksnummer,
+                    id = behandlingId,
+                    kantReference =
+                        kantService
+                            .createSaksdataInKant(
+                                kabalReference = behandlingId,
+                                sakstype = mottak.type,
+                                ytelse = mottak.ytelse,
+                                trygderettenSaksnummer = trygderettenSaksnummer,
+                            ).id,
                 ),
             )
 
-        gjenopptaksbehandling.kantReference = kantService.createSaksdataInKant(gjenopptaksbehandling).id
         gjenopptaksbehandling.addMottakDokument(mottakDokumentSet = mottak.mottakDokument)
 
         logger.debug("Created {} with id {}", gjenopptaksbehandling.javaClass.name, gjenopptaksbehandling.id)
@@ -322,10 +332,12 @@ class GjenopptaksbehandlingService(
         gjenopptakITrygderettenbehandlingEtter2027: GjenopptakITrygderettenbehandlingEtter2027,
     ): GjenopptaksbehandlingEtter2027 {
         val kvalitetsvurderingVersion = kakaVersionUtil.getKakaVersion()
+        val behandlingId = UUID.randomUUID()
 
         val gjenopptaksbehandling =
             gjenopptaksbehandlingEtter2027Repository.save(
                 GjenopptaksbehandlingEtter2027(
+                    id = behandlingId,
                     klager = gjenopptakITrygderettenbehandlingEtter2027.klager.copy(),
                     sakenGjelder = gjenopptakITrygderettenbehandlingEtter2027.sakenGjelder.copy(),
                     prosessfullmektig = gjenopptakITrygderettenbehandlingEtter2027.prosessfullmektig,
@@ -358,10 +370,16 @@ class GjenopptaksbehandlingService(
                     initiatingSystem = Behandling.InitiatingSystem.KABAL,
                     previousBehandlingId = gjenopptakITrygderettenbehandlingEtter2027.id,
                     trygderettenSaksnummer = gjenopptakITrygderettenbehandlingEtter2027.trygderettenSaksnummer,
+                    kantReference =
+                        kantService
+                            .createSaksdataInKant(
+                                kabalReference = behandlingId,
+                                sakstype = Type.BEGJAERING_OM_GJENOPPTAK_ETTER_2027,
+                                ytelse = gjenopptakITrygderettenbehandlingEtter2027.ytelse,
+                                trygderettenSaksnummer = gjenopptakITrygderettenbehandlingEtter2027.trygderettenSaksnummer,
+                            ).id,
                 ),
             )
-
-        gjenopptaksbehandling.kantReference = kantService.createSaksdataInKant(gjenopptaksbehandling).id
 
         logger.debug(
             "Created gjenopptaksbehandlingEtter2027 {} from gjenopptakITrygderettenbehandlingEtter2027 {}",

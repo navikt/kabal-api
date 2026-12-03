@@ -10,8 +10,10 @@ import no.nav.klage.kodeverk.Type
 import no.nav.klage.kodeverk.ytelse.Ytelse
 import no.nav.klage.oppgave.clients.kaka.KakaApiGateway
 import no.nav.klage.oppgave.clients.kaka.model.response.KakaOutput
+import no.nav.klage.oppgave.clients.kant.KantSaksdata
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingFoer2027
+import no.nav.klage.oppgave.domain.behandling.GjenopptaksbehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.GjenopptaksbehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.embedded.Klager
 import no.nav.klage.oppgave.domain.behandling.embedded.PartId
@@ -22,6 +24,7 @@ import no.nav.klage.oppgave.repositories.GjenopptaksbehandlingEtter2027Repositor
 import no.nav.klage.oppgave.repositories.GjenopptaksbehandlingFoer2027Repository
 import no.nav.klage.oppgave.util.KakaVersionUtil
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.context.ApplicationEventPublisher
@@ -142,11 +145,87 @@ class GjenopptaksbehandlingServiceTest {
         verify(exactly = 0) { repositoryFoer2027.findById(any()) }
     }
 
+    @Test
+    fun `creates a GjenopptaksbehandlingEtter2027 with Kant reference before saving`() {
+        val targetType = Type.BEGJAERING_OM_GJENOPPTAK_ETTER_2027
+        val trygderettenSaksnummer = "20261234"
+        val kantId = UUID.randomUUID()
+        lateinit var savedEntity: GjenopptaksbehandlingEtter2027
+
+        every {
+            kantService.createSaksdataInKant(
+                kabalReference = any(),
+                sakstype = targetType,
+                ytelse = Ytelse.OMS_OMP,
+                trygderettenSaksnummer = trygderettenSaksnummer,
+            )
+        } answers {
+            KantSaksdata(
+                id = kantId,
+                kabalReference = firstArg(),
+                sakstype = secondArg(),
+                ytelse = thirdArg(),
+            )
+        }
+        every { repositoryEtter2027.save(any()) } answers {
+            savedEntity = firstArg()
+            assertThat(savedEntity.kantReference).isEqualTo(kantId)
+            savedEntity
+        }
+
+        val result =
+            service.createGjenopptaksbehandlingEtter2027FromMottak(
+                mottak(
+                    isBasedOnJournalpost = true,
+                    type = targetType,
+                    trygderettenSaksnummer = trygderettenSaksnummer,
+                ),
+            )
+
+        verify(exactly = 1) {
+            kantService.createSaksdataInKant(
+                kabalReference = savedEntity.id,
+                sakstype = targetType,
+                ytelse = Ytelse.OMS_OMP,
+                trygderettenSaksnummer = trygderettenSaksnummer,
+            )
+        }
+        assertThat(result.kantReference).isEqualTo(kantId)
+        assertThat(result).isSameAs(savedEntity)
+    }
+
+    @Test
+    fun `propagates Kant failure without saving after creating GjenopptaksbehandlingEtter2027`() {
+        val kantException = IllegalStateException("Kant unavailable")
+        every {
+            kantService.createSaksdataInKant(
+                kabalReference = any(),
+                sakstype = any(),
+                ytelse = any(),
+                trygderettenSaksnummer = any(),
+            )
+        } throws kantException
+
+        assertThatThrownBy {
+            service.createGjenopptaksbehandlingEtter2027FromMottak(
+                mottak(
+                    isBasedOnJournalpost = true,
+                    type = Type.BEGJAERING_OM_GJENOPPTAK_ETTER_2027,
+                    trygderettenSaksnummer = "20261234",
+                ),
+            )
+        }.isSameAs(kantException)
+
+        verify(exactly = 0) { repositoryEtter2027.save(any()) }
+    }
+
     private fun mottak(
         isBasedOnJournalpost: Boolean,
         forrigeBehandlingId: UUID? = UUID.randomUUID(),
+        type: Type = Type.BEGJAERING_OM_GJENOPPTAK_FOER_2027,
+        trygderettenSaksnummer: String? = null,
     ) = Mottak(
-        type = Type.BEGJAERING_OM_GJENOPPTAK_FOER_2027,
+        type = type,
         klager = klager(),
         prosessfullmektig = null,
         sakenGjelder = sakenGjelder(),
@@ -169,7 +248,7 @@ class GjenopptaksbehandlingServiceTest {
         isBasedOnJournalpost = isBasedOnJournalpost,
         gosysOppgaveRequired = false,
         gosysOppgaveId = null,
-        trygderettenSaksnummer = null,
+        trygderettenSaksnummer = trygderettenSaksnummer,
     )
 
     private fun klager() =

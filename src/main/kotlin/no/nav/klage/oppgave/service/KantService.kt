@@ -1,6 +1,8 @@
 package no.nav.klage.oppgave.service
 
 import no.nav.klage.kodeverk.Enhet
+import no.nav.klage.kodeverk.Type
+import no.nav.klage.kodeverk.ytelse.Ytelse
 import no.nav.klage.oppgave.clients.kant.KantApiClient
 import no.nav.klage.oppgave.clients.kant.KantAvslutningInput
 import no.nav.klage.oppgave.clients.kant.KantSaksdata
@@ -16,6 +18,7 @@ import no.nav.klage.oppgave.domain.behandling.GjenopptaksbehandlingEtter2027
 import no.nav.klage.oppgave.exceptions.InvalidProperty
 import no.nav.klage.oppgave.util.getLogger
 import org.springframework.stereotype.Service
+import java.util.UUID
 
 @Service
 class KantService(
@@ -26,16 +29,19 @@ class KantService(
         private val logger = getLogger(javaClass.enclosingClass)
     }
 
-    fun createSaksdataInKant(behandling: BehandlingWithKantReference): KantSaksdata {
-        behandling as Behandling
+    fun createSaksdataInKant(
+        kabalReference: UUID,
+        sakstype: Type,
+        ytelse: Ytelse,
+        trygderettenSaksnummer: String?,
+    ): KantSaksdata {
         val response =
             kantApiClient.createSaksdata(
                 KantSaksdataInput(
-                    kabalReference = behandling.id,
-                    sakstype = behandling.type,
-                    ytelse = behandling.ytelse,
-                    trygderettenSaksnummer =
-                        if (behandling is BehandlingWithTrygderettenSaksnummer) behandling.trygderettenSaksnummer else null,
+                    kabalReference = kabalReference,
+                    sakstype = sakstype,
+                    ytelse = ytelse,
+                    trygderettenSaksnummer = trygderettenSaksnummer,
                 ),
             )
         return response
@@ -73,8 +79,7 @@ class KantService(
                     if (behandling is BehandlingWithTrygderettenSaksnummer) behandling.trygderettenSaksnummer else null,
             )
 
-        val reference = checkNotNull(behandling.kantReference)
-        kantApiClient.finalizeSaksdata(id = reference, input = input)
+        kantApiClient.finalizeSaksdata(id = behandling.kantReference, input = input)
     }
 
     fun updateSaksdata(behandling: BehandlingWithKantReference) {
@@ -85,20 +90,18 @@ class KantService(
                 trygderettenSaksnummer =
                     if (behandling is BehandlingWithTrygderettenSaksnummer) behandling.trygderettenSaksnummer else null,
             )
-        val reference = checkNotNull(behandling.kantReference)
-        kantApiClient.updateSaksdata(id = reference, input = input)
+        kantApiClient.updateSaksdata(id = behandling.kantReference, input = input)
     }
 
     fun deleteSaksdata(behandling: BehandlingWithKantReference) {
-        val reference = behandling.kantReference ?: return
-        kantApiClient.deleteSaksdata(id = reference)
+        kantApiClient.deleteSaksdata(id = behandling.kantReference)
     }
 
     fun getValidationErrors(behandling: BehandlingWithKantReference): List<InvalidProperty> =
-        behandling.kantReference?.let { kantApiClient.getValidationErrors(kantId = it) }?.validationErrors?.map {
+        kantApiClient.getValidationErrors(kantId = behandling.kantReference).validationErrors.map {
             InvalidProperty(
                 field = it.field,
                 reason = it.reason,
             )
-        } ?: emptyList()
+        }
 }

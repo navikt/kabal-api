@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
 
 @Service
 @Transactional
@@ -114,9 +115,12 @@ class GjenopptakITrygderettenbehandlingService(
     fun createGjenopptakITrygderettenbehandlingEtter2027(
         input: GjenopptakITrygderettenbehandlingEtter2027Input,
     ): GjenopptakITrygderettenbehandlingEtter2027 {
+        val behandlingId = UUID.randomUUID()
+
         val gjenopptakITrygderettenbehandling =
             gjenopptakITrygderettenbehandlingEtter2027Repository.save(
                 GjenopptakITrygderettenbehandlingEtter2027(
+                    id = behandlingId,
                     klager = input.klager.copy(),
                     sakenGjelder = input.sakenGjelder?.copy() ?: input.klager.toSakenGjelder(),
                     prosessfullmektig = input.prosessfullmektig,
@@ -147,12 +151,17 @@ class GjenopptakITrygderettenbehandlingService(
                     gosysOppgaveRequired = input.gosysOppgaveRequired,
                     initiatingSystem = Behandling.InitiatingSystem.KABAL,
                     previousBehandlingId = input.previousBehandlingId,
+                    kantReference =
+                        kantService
+                            .createSaksdataInKant(
+                                kabalReference = behandlingId,
+                                sakstype = input.type,
+                                ytelse = input.ytelse,
+                                trygderettenSaksnummer = input.trygderettenSaksnummer,
+                            ).id,
                 ),
             )
         logger.debug("Created gjenopptakITrygderettenbehandlingEtter2027 {}", gjenopptakITrygderettenbehandling.id)
-
-        gjenopptakITrygderettenbehandling.kantReference =
-            kantService.createSaksdataInKant(gjenopptakITrygderettenbehandling).id
 
         behandlingService.washAndSetRegistreringshjemler(
             registreringsHjemmelSet = input.registreringsHjemmelSet,
