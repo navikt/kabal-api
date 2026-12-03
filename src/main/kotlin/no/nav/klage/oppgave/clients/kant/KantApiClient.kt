@@ -2,6 +2,7 @@ package no.nav.klage.oppgave.clients.kant
 
 import no.nav.klage.oppgave.util.TokenUtil
 import no.nav.klage.oppgave.util.getLogger
+import no.nav.klage.oppgave.util.logErrorResponse
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatusCode
 import org.springframework.resilience.annotation.Retryable
@@ -30,8 +31,11 @@ class KantApiClient(
                 "Bearer ${tokenUtil.getAppAccessTokenWithKantApiScope()}",
             ).retrieve()
             .onStatus(HttpStatusCode::isError) { response ->
-                logger.error("Kant request failed with HTTP status {}", response.statusCode().value())
-                response.releaseBody().thenReturn(KantApiException(response.statusCode().value()))
+                logErrorResponse(
+                    response = response,
+                    functionName = ::getValidationErrors.name,
+                    classLogger = logger,
+                )
             }.bodyToMono<KantValidationErrors>()
             .block() ?: throw RuntimeException("Validation errors could not be retrieved")
 
@@ -46,8 +50,11 @@ class KantApiClient(
                 "Bearer ${tokenUtil.getAppAccessTokenWithKantApiScope()}",
             ).retrieve()
             .onStatus(HttpStatusCode::isError) { response ->
-                logger.error("Kant request failed with HTTP status {}", response.statusCode().value())
-                response.releaseBody().thenReturn(KantApiException(response.statusCode().value()))
+                logErrorResponse(
+                    response = response,
+                    functionName = ::createSaksdata.name,
+                    classLogger = logger,
+                )
             }.bodyToMono<KantSaksdata>()
             .block() ?: throw RuntimeException("Error when creating saksdata in kant-api")
 
@@ -65,8 +72,11 @@ class KantApiClient(
                 "Bearer ${tokenUtil.getAppAccessTokenWithKantApiScope()}",
             ).retrieve()
             .onStatus(HttpStatusCode::isError) { response ->
-                logger.error("Kant request failed with HTTP status {}", response.statusCode().value())
-                response.releaseBody().thenReturn(KantApiException(response.statusCode().value()))
+                logErrorResponse(
+                    response = response,
+                    functionName = ::finalizeSaksdata.name,
+                    classLogger = logger,
+                )
             }.bodyToMono<KantSaksdata>()
             .block() ?: throw RuntimeException("Error when finalizing saksdata in kant-api")
 
@@ -84,8 +94,11 @@ class KantApiClient(
                 "Bearer ${tokenUtil.getAppAccessTokenWithKantApiScope()}",
             ).retrieve()
             .onStatus(HttpStatusCode::isError) { response ->
-                logger.error("Kant request failed with HTTP status {}", response.statusCode().value())
-                response.releaseBody().thenReturn(KantApiException(response.statusCode().value()))
+                logErrorResponse(
+                    response = response,
+                    functionName = ::updateSaksdata.name,
+                    classLogger = logger,
+                )
             }.bodyToMono<KantSaksdata>()
             .block() ?: throw RuntimeException("Error when updating saksdata in kant-api")
 
@@ -99,13 +112,12 @@ class KantApiClient(
                 "Bearer ${tokenUtil.getAppAccessTokenWithKantApiScope()}",
             ).retrieve()
             .onStatus(HttpStatusCode::isError) { response ->
-                logger.error("Kant request failed with HTTP status {}", response.statusCode().value())
-                response.releaseBody().thenReturn(KantApiException(response.statusCode().value()))
+                logErrorResponse(
+                    response = response,
+                    functionName = ::deleteSaksdata.name,
+                    classLogger = logger,
+                )
             }.toBodilessEntity()
             .block()
     }
 }
-
-class KantApiException(
-    val status: Int,
-) : RuntimeException("Kant request failed with HTTP status $status")
