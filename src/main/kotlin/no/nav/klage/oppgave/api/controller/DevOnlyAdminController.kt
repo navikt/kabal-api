@@ -231,7 +231,7 @@ class DevOnlyAdminController(
     }
 
     @GetMapping("/backfill-kant")
-    fun backFillKant() {
+    fun backfillKant() {
         logger.debug("backfillKant is called")
         adminService.backfillKant()
     }
