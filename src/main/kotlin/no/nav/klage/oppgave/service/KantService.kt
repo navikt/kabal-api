@@ -15,16 +15,12 @@ import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingE
 import no.nav.klage.oppgave.domain.behandling.GjenopptaksbehandlingEtter2027
 import no.nav.klage.oppgave.exceptions.InvalidProperty
 import no.nav.klage.oppgave.util.getLogger
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
-import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 @Service
 class KantService(
     private val kantApiClient: KantApiClient,
-    @Value($$"#{T(java.time.LocalDate).parse('${USE_KANT_FOR_OLD_TYPES_DATE}')}")
-    private val useKantForOldTypesDate: LocalDate,
 ) {
     companion object {
         @Suppress("JAVA_CLASS_ON_COMPANION")
