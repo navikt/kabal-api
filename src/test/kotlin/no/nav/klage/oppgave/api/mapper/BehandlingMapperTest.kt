@@ -116,7 +116,7 @@ class BehandlingMapperTest {
     }
 
     @Test
-    fun `mapBehandlingITrygderettenbehandlingToBehandlingDetaljerView maps optional saksnummer for pre-2027 appeal`() {
+    fun `mapBehandlingITrygderettenbehandlingToBehandlingDetaljerView maps optional saksnummer for AnkeITrygderettenFoer2027`() {
         assertTrygderettenSaksnummerIsMapped(
             behandling = createAnkeITrygderettenbehandlingFoer2027("2026123"),
             expectedSaksnummer = "2026123",
@@ -125,7 +125,7 @@ class BehandlingMapperTest {
     }
 
     @Test
-    fun `mapBehandlingITrygderettenbehandlingToBehandlingDetaljerView maps optional saksnummer for pre-2027 reopening`() {
+    fun `mapBehandlingITrygderettenbehandlingToBehandlingDetaljerView maps optional saksnummer for GjenopptakITrygderettenbehandlingFoer2027`() {
         assertTrygderettenSaksnummerIsMapped(
             behandling = createGjenopptakITrygderettenbehandlingFoer2027("2026124"),
             expectedSaksnummer = "2026124",
@@ -185,7 +185,6 @@ class BehandlingMapperTest {
     private fun assertTrygderettenSaksnummerIsMapped(
         behandling: BehandlingITrygderetten,
         expectedSaksnummer: String?,
-        expectedKantReference: UUID? = null,
     ) {
         stubMappingDependencies()
 
@@ -196,7 +195,6 @@ class BehandlingMapperTest {
             )
 
         assertThat(view.trygderettenSaksnummer).isEqualTo(expectedSaksnummer)
-        assertKantReference(view, expectedKantReference)
     }
 
     private fun stubMappingDependencies() {

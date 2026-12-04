@@ -3339,7 +3339,7 @@ class BehandlingAvslutningServiceTest {
 
         @ParameterizedTest(name = "{0}: Kafka event expected = {1}")
         @MethodSource("utfallCases")
-        fun `creates Trygderetten treatment for every outcome and only notifies vedtaksinstans when needed`(
+        fun `creates Trygderetten behandling for every outcome and only notifies vedtaksinstans when needed`(
             outcome: Utfall,
             expectedKafkaEvent: Boolean,
         ) {
@@ -3348,14 +3348,14 @@ class BehandlingAvslutningServiceTest {
 
             behandlingAvslutningService.avsluttBehandling(behandlingId)
 
-            verifyTrygderettenTreatmentCreated()
+            verifyTrygderettenBehandlingCreated()
             verify { gosysOppgaveService wasNot Called }
             verifyGjenopptakKafkaEvent(expectedKafkaEvent)
         }
 
         @ParameterizedTest(name = "{0}: ignored Gosys task = {1}")
         @MethodSource("gosysCases")
-        fun `creates Trygderetten treatment and updates Gosys unless ignored without Kafka events`(
+        fun `creates Trygderetten behandling and updates Gosys unless ignored without Kafka events`(
             outcome: Utfall,
             ignoreGosysOppgave: Boolean,
         ) {
@@ -3367,7 +3367,7 @@ class BehandlingAvslutningServiceTest {
 
             behandlingAvslutningService.avsluttBehandling(behandlingId)
 
-            verifyTrygderettenTreatmentCreated()
+            verifyTrygderettenBehandlingCreated()
             verify(exactly = if (ignoreGosysOppgave) 0 else 1) {
                 gosysOppgaveService.updateGosysOppgaveOnCompletedBehandling(
                     behandling = behandling,
@@ -3396,7 +3396,7 @@ class BehandlingAvslutningServiceTest {
                 }
             }
 
-        private fun verifyTrygderettenTreatmentCreated() {
+        private fun verifyTrygderettenBehandlingCreated() {
             verify(exactly = 1) {
                 gjenopptakITrygderettenbehandlingService.createGjenopptakITrygderettenbehandlingEtter2027(any())
             }
@@ -3453,7 +3453,7 @@ class BehandlingAvslutningServiceTest {
 
         @ParameterizedTest(name = "{0}: Kafka event expected = {1}")
         @MethodSource("utfallCases")
-        fun `only notifies vedtaksinstans for outcomes requiring it without creating new treatments`(
+        fun `only notifies vedtaksinstans for outcomes requiring it without creating new behandling`(
             outcome: Utfall,
             expectedKafkaEvent: Boolean,
         ) {
@@ -3462,7 +3462,7 @@ class BehandlingAvslutningServiceTest {
 
             behandlingAvslutningService.avsluttBehandling(behandlingId)
 
-            verifyNoNewTreatments()
+            verifyNoNewBehandling()
             verify { gosysOppgaveService wasNot Called }
             verifyGjenopptakKafkaEvent(expectedKafkaEvent)
         }
@@ -3480,7 +3480,7 @@ class BehandlingAvslutningServiceTest {
 
             behandlingAvslutningService.avsluttBehandling(behandlingId)
 
-            verifyNoNewTreatments()
+            verifyNoNewBehandling()
             verify(exactly = if (expectedGosysUpdate) 1 else 0) {
                 gosysOppgaveService.updateGosysOppgaveOnCompletedBehandling(
                     behandling = behandling,
@@ -3516,7 +3516,7 @@ class BehandlingAvslutningServiceTest {
 
             behandlingAvslutningService.avsluttBehandling(behandlingId)
 
-            verifyNoNewTreatments()
+            verifyNoNewBehandling()
             verify(exactly = 0) {
                 gosysOppgaveService.updateGosysOppgaveOnCompletedBehandling(
                     behandling = any(),
@@ -3540,7 +3540,7 @@ class BehandlingAvslutningServiceTest {
 
         @ParameterizedTest(name = "Gosys required = {0}")
         @ValueSource(booleans = [false, true])
-        fun `taken over by KA creates new gjenopptak treatment`(gosysOppgaveRequired: Boolean) {
+        fun `nyGjenopptaksbehandlingKA creates new Gjenopptaksbehandling`(gosysOppgaveRequired: Boolean) {
             every { behandling.utfall } returns Utfall.GJENOPPTATT_STADFESTET
             every { behandling.nyGjenopptaksbehandlingKA } returns now
             every { behandling.gosysOppgaveRequired } returns gosysOppgaveRequired
@@ -3577,7 +3577,7 @@ class BehandlingAvslutningServiceTest {
 
         @ParameterizedTest(name = "Gosys required = {0}")
         @ValueSource(booleans = [false, true])
-        fun `opphevet flag creates treatment after Trygderetten`(gosysOppgaveRequired: Boolean) {
+        fun `opphevet flag creates BehandlingEtterTrygderettenOpphevet`(gosysOppgaveRequired: Boolean) {
             every { behandling.utfall } returns Utfall.GJENOPPTATT_OPPHEVET
             every { behandling.nyBehandlingEtterTROpphevet } returns now
             every { behandling.gosysOppgaveRequired } returns gosysOppgaveRequired
@@ -3609,7 +3609,7 @@ class BehandlingAvslutningServiceTest {
             verify(exactly = 0) { kafkaEventRepository.save(any()) }
         }
 
-        private fun verifyNoNewTreatments() {
+        private fun verifyNoNewBehandling() {
             verify(exactly = 0) {
                 gjenopptakITrygderettenbehandlingService.createGjenopptakITrygderettenbehandlingEtter2027(any())
             }
@@ -3814,7 +3814,7 @@ class BehandlingAvslutningServiceTest {
         }
 
         @Test
-        fun `Kant finalization failure prevents treatment side effects and completion`() {
+        fun `Kant finalization failure prevents behandling side effects and completion`() {
             val behandling = createBehandling(type = Type.ANKE_ETTER_2027, utfall = Utfall.DELVIS_MEDHOLD)
             every { behandlingService.getBehandlingEagerForReadWithoutCheckForAccess(any()) } returns behandling
             every {
@@ -3963,7 +3963,7 @@ class BehandlingAvslutningServiceTest {
 
         @ParameterizedTest(name = "{0} / {1}: Kafka event expected = {2}")
         @MethodSource("kafkaEventCases")
-        fun `only listed treatment outcomes create Kafka events`(
+        fun `only listed behandling outcomes create Kafka events`(
             type: Type,
             outcome: Utfall,
             expectedKafkaEvent: Boolean,
@@ -3977,7 +3977,7 @@ class BehandlingAvslutningServiceTest {
         }
 
         @Test
-        fun `AnkebehandlingFoer2027 with DELVIS_MEDHOLD creates Trygderetten treatment and Kafka event`() {
+        fun `AnkebehandlingFoer2027 with DELVIS_MEDHOLD creates AnkeITrygderettenbehandlingFoer2027 and Kafka event`() {
             val behandling = createBehandling(type = Type.ANKE_FOER_2027, utfall = Utfall.DELVIS_MEDHOLD)
             every { behandlingService.getBehandlingEagerForReadWithoutCheckForAccess(any()) } returns behandling
             val savedKafkaEvent = slot<KafkaEvent>()
@@ -3991,7 +3991,7 @@ class BehandlingAvslutningServiceTest {
         }
 
         @Test
-        fun `AnkebehandlingEtter2027 with DELVIS_MEDHOLD creates Trygderetten treatment and Kafka event`() {
+        fun `AnkebehandlingEtter2027 with DELVIS_MEDHOLD creates AnkeITrygderettenbehandlingEtter2027 and Kafka event`() {
             val behandling = createBehandling(type = Type.ANKE_ETTER_2027, utfall = Utfall.DELVIS_MEDHOLD)
             every { behandlingService.getBehandlingEagerForReadWithoutCheckForAccess(any()) } returns behandling
             val savedKafkaEvent = slot<KafkaEvent>()
