@@ -605,7 +605,7 @@ interface BehandlingWithKvalitetsvurdering {
 }
 
 interface BehandlingWithKantReference {
-    var kantReference: UUID?
+    var kantReference: UUID
 }
 
 interface BehandlingWithKlageBehandlendeEnhet {

@@ -63,7 +63,7 @@ class AnkebehandlingEtter2027(
     @NotAudited
     override val mottakDokument: MutableSet<MottakDokument> = mutableSetOf(),
     @Column(name = "kant_reference")
-    override var kantReference: UUID? = null,
+    override var kantReference: UUID,
 //    Finn ut hvordan dette skal fungere i anker etter hvert
 //    @Column(name = "dato_behandling_avsluttet_av_saksbehandler")
 //    var avsluttetAvSaksbehandler: LocalDateTime? = null,

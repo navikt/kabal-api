@@ -61,6 +61,7 @@ import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingITrygderetten
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderettenSaksnummer
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithKantReference
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithKvalitetsvurdering
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenMetadata
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithVarsletBehandlingstid
@@ -177,6 +178,7 @@ class BehandlingService(
     private val tilgangService: TilgangService,
     private val applicationEventPublisher: ApplicationEventPublisher,
     private val kakaApiGateway: KakaApiGateway,
+    private val kantService: KantService,
     private val dokumentService: DokumentService,
     private val dokumentUnderArbeidRepository: DokumentUnderArbeidRepository,
     private val kabalInnstillingerService: KabalInnstillingerService,
@@ -613,6 +615,18 @@ class BehandlingService(
                     ValidationSection(
                         section = "kvalitetsvurdering",
                         properties = kvalitetsvurderingValidationErrors,
+                    ),
+                )
+            }
+        }
+
+        if (behandling is BehandlingWithKantReference && behandling.utfall !in noKvalitetsvurderingNeeded) {
+            val kantValidationErrors = kantService.getValidationErrors(behandling)
+            if (kantValidationErrors.isNotEmpty()) {
+                sectionList.add(
+                    ValidationSection(
+                        section = "kvalitetsvurdering",
+                        properties = kantValidationErrors,
                     ),
                 )
             }

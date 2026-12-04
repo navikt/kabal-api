@@ -89,6 +89,9 @@ class BehandlingServiceTest : PostgresIntegrationTestBase() {
     @MockkBean
     lateinit var kakaApiGateway: KakaApiGateway
 
+    @MockkBean(relaxed = true)
+    lateinit var kantService: KantService
+
     @MockkBean
     lateinit var dokumentService: DokumentService
 
@@ -130,6 +133,7 @@ class BehandlingServiceTest : PostgresIntegrationTestBase() {
                 tilgangService = tilgangService,
                 applicationEventPublisher = applicationEventPublisher,
                 kakaApiGateway = kakaApiGateway,
+                kantService = kantService,
                 dokumentService = dokumentService,
                 dokumentUnderArbeidRepository = dokumentUnderArbeidRepository,
                 kabalInnstillingerService = kabalInnstillingerService,
@@ -167,6 +171,7 @@ class BehandlingServiceTest : PostgresIntegrationTestBase() {
                 flowState = FlowState.SENT,
             )
         every { kakaApiGateway.getValidationErrors(any()) } returns emptyList()
+        every { kantService.getValidationErrors(any()) } returns emptyList()
         every { dokumentUnderArbeidRepository.findByBehandlingIdAndMarkertFerdigIsNull(any()) } returns emptySortedSet()
         every { saksbehandlerService.isKROL(any()) } returns false
         every { saksbehandlerService.getNameForIdentDefaultIfNull(any()) } returns "Navn Navnesen"
@@ -844,6 +849,7 @@ class BehandlingServiceTest : PostgresIntegrationTestBase() {
 
         val behandling =
             AnkebehandlingEtter2027(
+                kantReference = UUID.randomUUID(),
                 paaanketVedtaksdato = null,
                 trygderettenSaksnummer = "TR-123",
                 klageBehandlendeEnhet = "enhet",

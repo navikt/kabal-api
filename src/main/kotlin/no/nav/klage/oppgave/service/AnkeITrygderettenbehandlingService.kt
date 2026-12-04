@@ -140,9 +140,12 @@ class AnkeITrygderettenbehandlingService(
     }
 
     fun createAnkeITrygderettenbehandlingEtter2027(input: AnkeITrygderettenbehandlingEtter2027Input): AnkeITrygderettenbehandlingEtter2027 {
+        val behandlingId = UUID.randomUUID()
+
         val ankeITrygderettenbehandling =
             ankeITrygderettenbehandlingEtter2027Repository.save(
                 AnkeITrygderettenbehandlingEtter2027(
+                    id = behandlingId,
                     klager = input.klager.copy(),
                     sakenGjelder = input.sakenGjelder?.copy() ?: input.klager.toSakenGjelder(),
                     prosessfullmektig = input.prosessfullmektig,
@@ -173,10 +176,16 @@ class AnkeITrygderettenbehandlingService(
                     initiatingSystem = input.initiatingSystem,
                     previousBehandlingId = input.previousBehandlingId,
                     trygderettenSaksnummer = input.trygderettenSaksnummer,
+                    kantReference =
+                        kantService
+                            .createSaksdataInKant(
+                                kabalReference = behandlingId,
+                                sakstype = input.type,
+                                ytelse = input.ytelse,
+                                trygderettenSaksnummer = input.trygderettenSaksnummer,
+                            ).id,
                 ),
             )
-
-        ankeITrygderettenbehandling.kantReference = kantService.createSaksdataInKant(ankeITrygderettenbehandling).id
 
         logger.debug("Created ankeITrygderettenbehandlingEtter2027 {}", ankeITrygderettenbehandling.id)
 

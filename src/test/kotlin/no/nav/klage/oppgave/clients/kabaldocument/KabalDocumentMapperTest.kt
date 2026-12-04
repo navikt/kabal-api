@@ -144,6 +144,7 @@ class KabalDocumentMapperTest {
 
     private fun createMandatoryAnkeITrygderettenbehandling() =
         AnkeITrygderettenbehandlingEtter2027(
+            kantReference = UUID.randomUUID(),
             sendtTilTrygderetten = LocalDateTime.of(2027, 1, 1, 0, 0),
             trygderettenSaksnummer = "2027123",
             klager = testKlager(),

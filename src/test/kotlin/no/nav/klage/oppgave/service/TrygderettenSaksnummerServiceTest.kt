@@ -69,6 +69,7 @@ class TrygderettenSaksnummerServiceTest {
             kodeverkService = mockk(),
             klageNotificationsApiClient = notificationsClient,
             schedulerHealthGate = mockk(),
+            kantService = mockk(),
         )
 
     @ParameterizedTest

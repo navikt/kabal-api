@@ -16,6 +16,7 @@ import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.AnkebehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingEtterTrygderettenOpphevet
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithKantReference
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.GjenopptaksbehandlingEtter2027
@@ -47,6 +48,7 @@ import no.nav.klage.oppgave.service.BehandlingService
 import no.nav.klage.oppgave.service.GjenopptakITrygderettenbehandlingService
 import no.nav.klage.oppgave.service.GjenopptaksbehandlingService
 import no.nav.klage.oppgave.service.GosysOppgaveService
+import no.nav.klage.oppgave.service.KantService
 import no.nav.klage.oppgave.service.KlankeService
 import no.nav.klage.oppgave.util.getLogger
 import no.nav.klage.oppgave.util.getTeamLogger
@@ -62,6 +64,7 @@ import java.util.UUID
 class BehandlingAvslutningService(
     private val kafkaEventRepository: KafkaEventRepository,
     private val behandlingService: BehandlingService,
+    private val kantService: KantService,
     private val applicationEventPublisher: ApplicationEventPublisher,
     private val dokumentUnderArbeidCommonService: DokumentUnderArbeidCommonService,
     private val ankeITrygderettenbehandlingService: AnkeITrygderettenbehandlingService,
@@ -113,6 +116,26 @@ class BehandlingAvslutningService(
 
         if (behandling.ferdigstilling?.avsluttet != null) {
             throw BehandlingAvsluttetException("Kan ikke endre avsluttet behandling")
+        }
+
+        if (behandling is BehandlingWithKantReference) {
+            when {
+                behandling is AnkeITrygderettenbehandlingEtter2027 &&
+                    behandling.utfall == null &&
+                    behandling.nyAnkebehandlingKA != null -> {
+                    // TODO: Avklar Kant-request ved ny ankebehandling uten utfall.
+                }
+
+                behandling is GjenopptakITrygderettenbehandlingEtter2027 &&
+                    behandling.utfall == null &&
+                    behandling.nyGjenopptaksbehandlingKA != null -> {
+                    // TODO: Avklar Kant-request ved ny gjenopptaksbehandling uten utfall.
+                }
+
+                else -> {
+                    kantService.finalizeSaksdata(behandling)
+                }
+            }
         }
 
         when (behandling) {

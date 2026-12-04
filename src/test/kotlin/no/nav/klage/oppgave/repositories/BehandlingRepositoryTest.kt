@@ -701,6 +701,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
 
             Type.ANKE_ETTER_2027 -> {
                 AnkebehandlingEtter2027(
+                    kantReference = UUID.randomUUID(),
                     trygderettenSaksnummer = saksnummer,
                     klageBehandlendeEnhet = "4219",
                     previousBehandlingId = null,
@@ -727,6 +728,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
 
             Type.ANKE_I_TRYGDERETTEN_ETTER_2027 -> {
                 AnkeITrygderettenbehandlingEtter2027(
+                    kantReference = UUID.randomUUID(),
                     sendtTilTrygderetten = now,
                     trygderettenSaksnummer = saksnummer,
                     previousBehandlingId = null,
@@ -753,6 +755,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
 
             Type.BEGJAERING_OM_GJENOPPTAK_ETTER_2027 -> {
                 GjenopptaksbehandlingEtter2027(
+                    kantReference = UUID.randomUUID(),
                     trygderettenSaksnummer = saksnummer,
                     klageBehandlendeEnhet = "4219",
                     kakaKvalitetsvurderingId = null,
@@ -781,6 +784,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
 
             Type.BEGJAERING_OM_GJENOPPTAK_I_TRYGDERETTEN_ETTER_2027 -> {
                 GjenopptakITrygderettenbehandlingEtter2027(
+                    kantReference = UUID.randomUUID(),
                     trygderettenSaksnummer = saksnummer,
                     sendtTilTrygderetten = now,
                     previousBehandlingId = null,

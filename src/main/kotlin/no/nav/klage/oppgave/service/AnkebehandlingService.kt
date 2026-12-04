@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDate
 import java.time.Period
+import java.util.UUID
 
 @Service
 @Transactional
@@ -143,10 +144,12 @@ class AnkebehandlingService(
         val trygderettenSaksnummer =
             mottak.trygderettenSaksnummer
                 ?: error("Mottak with kildereferanse ${mottak.kildeReferanse} for anke etter 2027 is missing saksnummer fra Trygderetten.")
+        val behandlingId = UUID.randomUUID()
 
         val ankebehandling =
             ankebehandlingEtter2027Repository.save(
                 AnkebehandlingEtter2027(
+                    id = behandlingId,
                     klager = mottak.klager.copy(),
                     sakenGjelder = mottak.sakenGjelder?.copy() ?: mottak.klager.toSakenGjelder(),
                     prosessfullmektig = mottak.prosessfullmektig,
@@ -175,11 +178,18 @@ class AnkebehandlingService(
                     gosysOppgaveRequired = mottak.gosysOppgaveRequired,
                     initiatingSystem = Behandling.InitiatingSystem.valueOf(mottak.sentFrom.name),
                     previousBehandlingId = mottak.forrigeBehandlingId,
+                    kantReference =
+                        kantService
+                            .createSaksdataInKant(
+                                kabalReference = behandlingId,
+                                sakstype = mottak.type,
+                                ytelse = mottak.ytelse,
+                                trygderettenSaksnummer = trygderettenSaksnummer,
+                            ).id,
                 ),
             )
 
         ankebehandling.addMottakDokument(mottakDokumentSet = mottak.mottakDokument)
-        ankebehandling.kantReference = kantService.createSaksdataInKant(ankebehandling).id
 
         logger.debug("Created ankebehandling etter 2027 {}", ankebehandling.id)
 
@@ -298,9 +308,12 @@ class AnkebehandlingService(
     fun createAnkebehandlingEtter2027FromAnkeITrygderettenbehandlingEtter2027(
         ankeITrygderettenbehandlingEtter2027: AnkeITrygderettenbehandlingEtter2027,
     ): AnkebehandlingEtter2027 {
+        val behandlingId = UUID.randomUUID()
+
         val ankebehandling =
             ankebehandlingEtter2027Repository.save(
                 AnkebehandlingEtter2027(
+                    id = behandlingId,
                     previousBehandlingId = ankeITrygderettenbehandlingEtter2027.id,
                     klager = ankeITrygderettenbehandlingEtter2027.klager.copy(),
                     sakenGjelder = ankeITrygderettenbehandlingEtter2027.sakenGjelder.copy(),
@@ -326,9 +339,16 @@ class AnkebehandlingService(
                     trygderettenSaksnummer = ankeITrygderettenbehandlingEtter2027.trygderettenSaksnummer,
                     gosysOppgaveRequired = ankeITrygderettenbehandlingEtter2027.gosysOppgaveRequired,
                     initiatingSystem = Behandling.InitiatingSystem.KABAL,
+                    kantReference =
+                        kantService
+                            .createSaksdataInKant(
+                                kabalReference = behandlingId,
+                                sakstype = Type.ANKE_ETTER_2027,
+                                ytelse = ankeITrygderettenbehandlingEtter2027.ytelse,
+                                trygderettenSaksnummer = ankeITrygderettenbehandlingEtter2027.trygderettenSaksnummer,
+                            ).id,
                 ),
             )
-        ankebehandling.kantReference = kantService.createSaksdataInKant(ankebehandling).id
         logger.debug(
             "Created ankebehandlingEtter2027 {} from ankeITrygderettenbehandlingEtter2027 {}",
             ankebehandling.id,
