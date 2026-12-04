@@ -52,6 +52,7 @@ class AnkeITrygderettenbehandlingService(
     private val dokumentService: DokumentService,
     private val gosysOppgaveService: GosysOppgaveService,
     private val innloggetSaksbehandlerService: InnloggetSaksbehandlerService,
+    private val kantService: KantService,
 ) {
     companion object {
         @Suppress("JAVA_CLASS_ON_COMPANION")
@@ -174,6 +175,9 @@ class AnkeITrygderettenbehandlingService(
                     trygderettenSaksnummer = input.trygderettenSaksnummer,
                 ),
             )
+
+        ankeITrygderettenbehandling.kantReference = kantService.createSaksdataInKant(ankeITrygderettenbehandling).id
+
         logger.debug("Created ankeITrygderettenbehandlingEtter2027 {}", ankeITrygderettenbehandling.id)
 
         behandlingService.washAndSetRegistreringshjemler(

@@ -38,6 +38,7 @@ class GjenopptaksbehandlingServiceTest {
     private val kakaApiGateway = mockk<KakaApiGateway>()
     private val kakaVersionUtil = mockk<KakaVersionUtil>()
     private val kvalitetsvurderingId = UUID.randomUUID()
+    private val kantService = mockk<KantService>()
 
     private val service =
         GjenopptaksbehandlingService(
@@ -49,6 +50,7 @@ class GjenopptaksbehandlingServiceTest {
             kakaApiGateway = kakaApiGateway,
             systembrukerIdent = "SYSTEMBRUKER",
             kakaVersionUtil = kakaVersionUtil,
+            kantService = kantService,
         )
 
     @BeforeEach

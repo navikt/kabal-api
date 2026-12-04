@@ -24,6 +24,7 @@ class GjenopptakITrygderettenbehandlingService(
     private val gjenopptakITrygderettenbehandlingEtter2027Repository: GjenopptakITrygderettenbehandlingEtter2027Repository,
     private val behandlingService: BehandlingService,
     private val applicationEventPublisher: ApplicationEventPublisher,
+    private val kantService: KantService,
     @Value($$"${SYSTEMBRUKER_IDENT}") private val systembrukerIdent: String,
 ) {
     companion object {
@@ -149,6 +150,9 @@ class GjenopptakITrygderettenbehandlingService(
                 ),
             )
         logger.debug("Created gjenopptakITrygderettenbehandlingEtter2027 {}", gjenopptakITrygderettenbehandling.id)
+
+        gjenopptakITrygderettenbehandling.kantReference =
+            kantService.createSaksdataInKant(gjenopptakITrygderettenbehandling).id
 
         behandlingService.washAndSetRegistreringshjemler(
             registreringsHjemmelSet = input.registreringsHjemmelSet,
