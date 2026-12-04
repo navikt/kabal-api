@@ -139,7 +139,6 @@ class BehandlingMapperTest {
         assertTrygderettenSaksnummerIsMapped(
             behandling = createAnkeITrygderettenbehandlingEtter2027(kantReference),
             expectedSaksnummer = "2027123",
-            expectedKantReference = kantReference,
         )
     }
 

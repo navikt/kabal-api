@@ -46,6 +46,8 @@ import no.nav.klage.oppgave.service.KantService
 import no.nav.klage.oppgave.service.KlankeService
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -1443,10 +1445,14 @@ class BehandlingAvslutningServiceTest {
         @Test
         fun `AnkeITrygderettenbehandlingEtter2027 from modernized fagsystem tagged with nyAnkebehandlingKA creates new AnkebehandlingEtter2027`() {
             every { behandling.nyAnkebehandlingKA } returns now
+            every { behandling.utfall } returns null
             every { behandling.fagsystem } returns Fagsystem.FS36
 
             behandlingAvslutningService.avsluttBehandling(behandlingId)
 
+            verify(exactly = 0) { kantService.finalizeSaksdata(any()) }
+            assertNotNull(behandling.ferdigstilling?.avsluttet)
+            verify(exactly = 1) { applicationEventPublisher.publishEvent(any<Any>()) }
             verify(exactly = 1) { ankebehandlingService.createAnkebehandlingEtter2027FromAnkeITrygderettenbehandlingEtter2027(any()) }
             verify(exactly = 0) { ankeITrygderettenbehandlingService.createAnkeITrygderettenbehandlingFoer2027(any()) }
             verify(exactly = 0) {
@@ -1491,12 +1497,16 @@ class BehandlingAvslutningServiceTest {
         @Test
         fun `AnkeITrygderettenbehandlingEtter2027 from Infotrygd tagged with nyAnkebehandlingKA and gosysOppgaveId creates new AnkebehandlingEtter2027 and notifies GosysOppgave`() {
             every { behandling.nyAnkebehandlingKA } returns now
+            every { behandling.utfall } returns null
             every { behandling.fagsystem } returns Fagsystem.IT01
             every { behandling.gosysOppgaveId } returns 123L
             every { behandling.gosysOppgaveRequired } returns true
 
             behandlingAvslutningService.avsluttBehandling(behandlingId)
 
+            verify(exactly = 0) { kantService.finalizeSaksdata(any()) }
+            assertNotNull(behandling.ferdigstilling?.avsluttet)
+            verify(exactly = 1) { applicationEventPublisher.publishEvent(any<Any>()) }
             verify(exactly = 1) { ankebehandlingService.createAnkebehandlingEtter2027FromAnkeITrygderettenbehandlingEtter2027(any()) }
             verify(exactly = 0) { ankeITrygderettenbehandlingService.createAnkeITrygderettenbehandlingFoer2027(any()) }
             verify(exactly = 0) {
@@ -3541,12 +3551,15 @@ class BehandlingAvslutningServiceTest {
         @ParameterizedTest(name = "Gosys required = {0}")
         @ValueSource(booleans = [false, true])
         fun `nyGjenopptaksbehandlingKA creates new Gjenopptaksbehandling`(gosysOppgaveRequired: Boolean) {
-            every { behandling.utfall } returns Utfall.GJENOPPTATT_STADFESTET
+            every { behandling.utfall } returns null
             every { behandling.nyGjenopptaksbehandlingKA } returns now
             every { behandling.gosysOppgaveRequired } returns gosysOppgaveRequired
 
             behandlingAvslutningService.avsluttBehandling(behandlingId)
 
+            verify(exactly = 0) { kantService.finalizeSaksdata(any()) }
+            assertNotNull(behandling.ferdigstilling?.avsluttet)
+            verify(exactly = 1) { applicationEventPublisher.publishEvent(any<Any>()) }
             verify(exactly = 1) {
                 gjenopptaksbehandlingService.createGjenopptaksbehandlingEtter2027FromGjenopptakITrygderettenbehandlingEtter2027(behandling)
             }
@@ -3775,6 +3788,24 @@ class BehandlingAvslutningServiceTest {
             behandlingAvslutningService.avsluttBehandling(behandlingId)
 
             verify(exactly = 1) { kantService.finalizeSaksdata(behandling as BehandlingWithKantReference) }
+        }
+
+        @ParameterizedTest
+        @MethodSource("kantTypes")
+        fun `missing utfall without a new behandling marker still reaches Kant finalization`(type: Type) {
+            val behandling = createBehandling(type = type, utfall = null)
+            every { behandlingService.getBehandlingEagerForReadWithoutCheckForAccess(any()) } returns behandling
+            every {
+                kantService.finalizeSaksdata(behandling as BehandlingWithKantReference)
+            } throws IllegalStateException("Cannot finalize Kant without utfall")
+
+            assertThrows<IllegalStateException> {
+                behandlingAvslutningService.avsluttBehandling(behandlingId)
+            }
+
+            verify(exactly = 1) { kantService.finalizeSaksdata(behandling as BehandlingWithKantReference) }
+            assertNull(behandling.ferdigstilling?.avsluttet)
+            verify(exactly = 0) { applicationEventPublisher.publishEvent(any<Any>()) }
         }
 
         @ParameterizedTest
@@ -4024,7 +4055,7 @@ class BehandlingAvslutningServiceTest {
 
         private fun createBehandling(
             type: Type,
-            utfall: Utfall,
+            utfall: Utfall?,
             gosysOppgaveRequired: Boolean = false,
         ): Behandling {
             val behandling =

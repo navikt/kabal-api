@@ -119,7 +119,23 @@ class BehandlingAvslutningService(
         }
 
         if (behandling is BehandlingWithKantReference) {
-            kantService.finalizeSaksdata(behandling)
+            when {
+                behandling is AnkeITrygderettenbehandlingEtter2027 &&
+                    behandling.utfall == null &&
+                    behandling.nyAnkebehandlingKA != null -> {
+                    // TODO: Avklar Kant-request ved ny ankebehandling uten utfall.
+                }
+
+                behandling is GjenopptakITrygderettenbehandlingEtter2027 &&
+                    behandling.utfall == null &&
+                    behandling.nyGjenopptaksbehandlingKA != null -> {
+                    // TODO: Avklar Kant-request ved ny gjenopptaksbehandling uten utfall.
+                }
+
+                else -> {
+                    kantService.finalizeSaksdata(behandling)
+                }
+            }
         }
 
         when (behandling) {
