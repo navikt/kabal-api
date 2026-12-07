@@ -55,7 +55,6 @@ import no.nav.klage.oppgave.clients.saf.SafFacade
 import no.nav.klage.oppgave.clients.saf.graphql.Journalstatus
 import no.nav.klage.oppgave.domain.behandling.AnkeITrygderettenbehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.AnkeITrygderettenbehandlingFoer2027
-import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingITrygderetten
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualKantReference
@@ -63,6 +62,7 @@ import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderetten
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithKantReference
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithKvalitetsvurdering
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenMetadata
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithVarsletBehandlingstid
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingFoer2027
@@ -1055,8 +1055,8 @@ class BehandlingService(
                     input = null,
                 )
             }
-// TODO: Juster når kvalitetsvurderingsgreier er landet
-            if (behandling is BehandlingWithKvalitetsvurdering && behandling !is AnkebehandlingEtter2027) {
+
+            if (behandling is BehandlingWithKvalitetsvurdering) {
                 kakaApiGateway.deleteKvalitetsvurdering(
                     kvalitetsvurderingId = behandling.kakaKvalitetsvurderingId!!,
                     kvalitetsvurderingVersion = behandling.kakaKvalitetsvurderingVersion,
@@ -1068,6 +1068,35 @@ class BehandlingService(
                     )
 
                 behandling.kakaKvalitetsvurderingId = kakaOutput.kvalitetsvurderingId
+            }
+
+            if (behandling is BehandlingWithKantReference) {
+                kantService.deleteSaksdata(behandling = behandling)
+                val newSaksdata =
+                    kantService.createSaksdataInKant(
+                        kabalReference = behandling.id,
+                        sakstype = behandling.type,
+                        ytelse = behandling.ytelse,
+                        trygderettenSaksnummer = (behandling as BehandlingWithTrygderettenSaksnummer).trygderettenSaksnummer,
+                    )
+                behandling.kantReference = newSaksdata.id
+            }
+            if (behandling is BehandlingWithEventualKantReference && behandling.kantReference != null) {
+                kantService.deleteSaksdata(behandling = behandling)
+
+                val newSaksdata =
+                    kantService.createSaksdataInKant(
+                        kabalReference = behandling.id,
+                        sakstype = behandling.type,
+                        ytelse = behandling.ytelse,
+                        trygderettenSaksnummer =
+                            if (behandling is BehandlingWithTrygderettenSaksnummer) {
+                                behandling.trygderettenSaksnummer
+                            } else {
+                                null
+                            },
+                    )
+                behandling.kantReference = newSaksdata.id
             }
 
             behandling.utfall = null
@@ -1278,6 +1307,36 @@ class BehandlingService(
                 )
 
             behandling.kakaKvalitetsvurderingId = kakaOutput.kvalitetsvurderingId
+        }
+
+        if (behandling is BehandlingWithKantReference) {
+            kantService.deleteSaksdata(behandling = behandling)
+            val newSaksdata =
+                kantService.createSaksdataInKant(
+                    kabalReference = behandling.id,
+                    sakstype = behandling.type,
+                    ytelse = behandling.ytelse,
+                    trygderettenSaksnummer = (behandling as BehandlingWithTrygderettenSaksnummer).trygderettenSaksnummer,
+                )
+            behandling.kantReference = newSaksdata.id
+        }
+
+        if (behandling is BehandlingWithEventualKantReference && behandling.kantReference != null) {
+            kantService.deleteSaksdata(behandling = behandling)
+
+            val newSaksdata =
+                kantService.createSaksdataInKant(
+                    kabalReference = behandling.id,
+                    sakstype = behandling.type,
+                    ytelse = behandling.ytelse,
+                    trygderettenSaksnummer =
+                        if (behandling is BehandlingWithTrygderettenSaksnummer) {
+                            behandling.trygderettenSaksnummer
+                        } else {
+                            null
+                        },
+                )
+            behandling.kantReference = newSaksdata.id
         }
 
         behandling.utfall = null

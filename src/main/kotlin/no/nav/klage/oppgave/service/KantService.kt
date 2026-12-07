@@ -119,6 +119,10 @@ class KantService(
         kantApiClient.deleteSaksdata(id = behandling.kantReference)
     }
 
+    fun deleteSaksdata(behandling: BehandlingWithEventualKantReference) {
+        behandling.kantReference?.let { kantApiClient.deleteSaksdata(id = it) }
+    }
+
     fun getValidationErrors(behandling: BehandlingWithKantReference): List<InvalidProperty> = getValidationErrors(behandling.kantReference)
 
     fun getValidationErrors(behandling: BehandlingWithEventualKantReference): List<InvalidProperty> =
