@@ -68,7 +68,6 @@ class TrygderettenSaksnummerServiceTest {
             gosysOppgaveService = mockk(),
             kodeverkService = mockk(),
             klageNotificationsApiClient = notificationsClient,
-            schedulerHealthGate = mockk(),
             kantService = mockk(),
         )
 
