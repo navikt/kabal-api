@@ -58,6 +58,7 @@ import no.nav.klage.oppgave.domain.behandling.AnkeITrygderettenbehandlingFoer202
 import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingITrygderetten
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualKantReference
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithKantReference
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithKvalitetsvurdering
@@ -175,6 +176,7 @@ class BehandlingService(
     private val applicationEventPublisher: ApplicationEventPublisher,
     private val kakaApiGateway: KakaApiGateway,
     private val kantService: KantService,
+    private val kantActivationService: KantActivationService,
     private val dokumentService: DokumentService,
     private val dokumentUnderArbeidRepository: DokumentUnderArbeidRepository,
     private val kabalInnstillingerService: KabalInnstillingerService,
@@ -596,32 +598,32 @@ class BehandlingService(
             }
         }
 
-        if (behandling.type in
-            listOf(
-                Type.ANKE_FOER_2027,
-                Type.KLAGE,
-            ) && behandling.utfall !in noKvalitetsvurderingNeeded
-        ) {
+        if (behandling.utfall !in noKvalitetsvurderingNeeded) {
             val kvalitetsvurderingValidationErrors =
-                kakaApiGateway.getValidationErrors(behandling as BehandlingWithKvalitetsvurdering)
+                when {
+                    behandling is BehandlingWithKantReference -> {
+                        kantService.getValidationErrors(behandling)
+                    }
+
+                    behandling is BehandlingWithEventualKantReference && behandling.kantReference != null -> {
+                        kantService.getValidationErrors(behandling)
+                    }
+
+                    behandling.type == Type.KLAGE ||
+                        (behandling.type == Type.ANKE_FOER_2027 && !kantActivationService.isActive()) -> {
+                        kakaApiGateway.getValidationErrors(behandling as BehandlingWithKvalitetsvurdering)
+                    }
+
+                    else -> {
+                        emptyList()
+                    }
+                }
 
             if (kvalitetsvurderingValidationErrors.isNotEmpty()) {
                 sectionList.add(
                     ValidationSection(
                         section = "kvalitetsvurdering",
                         properties = kvalitetsvurderingValidationErrors,
-                    ),
-                )
-            }
-        }
-
-        if (behandling is BehandlingWithKantReference && behandling.utfall !in noKvalitetsvurderingNeeded) {
-            val kantValidationErrors = kantService.getValidationErrors(behandling)
-            if (kantValidationErrors.isNotEmpty()) {
-                sectionList.add(
-                    ValidationSection(
-                        section = "kvalitetsvurdering",
-                        properties = kantValidationErrors,
                     ),
                 )
             }

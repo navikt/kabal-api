@@ -702,6 +702,8 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
             Type.ANKE_ETTER_2027 -> {
                 AnkebehandlingEtter2027(
                     kantReference = UUID.randomUUID(),
+                    kakaKvalitetsvurderingId = UUID.randomUUID(),
+                    kakaKvalitetsvurderingVersion = 3,
                     trygderettenSaksnummer = saksnummer,
                     klageBehandlendeEnhet = "4219",
                     previousBehandlingId = null,
@@ -974,7 +976,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
             previousBehandlingId = null,
         )
 
-        private fun getAnkebehandling() =
+        private fun getAnkebehandling(id: UUID = UUID.randomUUID()) =
             AnkebehandlingFoer2027(
                 klager =
                     Klager(
@@ -1008,6 +1010,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
                 forlengetBehandlingstidDraft = null,
                 gosysOppgaveRequired = false,
                 initiatingSystem = Behandling.InitiatingSystem.KABAL,
+                id = id,
                 previousBehandlingId = null,
             )
 
@@ -1047,7 +1050,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
                 oppgaveId = null,
             )
 
-        private fun getAnkeITrygderettenbehandling() =
+        private fun getAnkeITrygderettenbehandling(id: UUID = UUID.randomUUID()) =
             AnkeITrygderettenbehandlingFoer2027(
                 klager =
                     Klager(
@@ -1077,10 +1080,11 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
                 gosysOppgaveId = null,
                 gosysOppgaveRequired = false,
                 initiatingSystem = Behandling.InitiatingSystem.KABAL,
+                id = id,
                 previousBehandlingId = null,
             )
 
-        private fun getGjenopptakITrygderettenbehandling() =
+        private fun getGjenopptakITrygderettenbehandling(id: UUID = UUID.randomUUID()) =
             GjenopptakITrygderettenbehandlingFoer2027(
                 klager =
                     Klager(
@@ -1110,6 +1114,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
                 gosysOppgaveId = null,
                 gosysOppgaveRequired = false,
                 initiatingSystem = Behandling.InitiatingSystem.KABAL,
+                id = id,
                 previousBehandlingId = null,
             )
 
@@ -1149,7 +1154,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
                 previousBehandlingId = null,
             )
 
-        private fun getGjenopptaksbehandling() =
+        private fun getGjenopptaksbehandling(id: UUID = UUID.randomUUID()) =
             GjenopptaksbehandlingFoer2027(
                 klager =
                     Klager(
@@ -1183,6 +1188,7 @@ class BehandlingRepositoryTest : PostgresIntegrationTestBase() {
                 gosysOppgaveId = null,
                 gosysOppgaveRequired = false,
                 initiatingSystem = Behandling.InitiatingSystem.KABAL,
+                id = id,
                 previousBehandlingId = null,
             )
     }

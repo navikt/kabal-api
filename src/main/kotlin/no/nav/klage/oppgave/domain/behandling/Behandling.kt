@@ -608,6 +608,10 @@ interface BehandlingWithKantReference {
     var kantReference: UUID
 }
 
+interface BehandlingWithEventualKantReference {
+    var kantReference: UUID?
+}
+
 interface BehandlingWithKlageBehandlendeEnhet {
     val klageBehandlendeEnhet: String
 }

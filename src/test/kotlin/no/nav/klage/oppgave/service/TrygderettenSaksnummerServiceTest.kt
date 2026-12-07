@@ -11,12 +11,14 @@ import no.nav.klage.kodeverk.Type
 import no.nav.klage.kodeverk.Utfall
 import no.nav.klage.kodeverk.hjemmel.Registreringshjemmel
 import no.nav.klage.kodeverk.ytelse.Ytelse
+import no.nav.klage.oppgave.clients.kaka.KakaApiGateway
 import no.nav.klage.oppgave.clients.klagenotificationsapi.KlageNotificationsApiClient
 import no.nav.klage.oppgave.domain.behandling.AnkeITrygderettenbehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingITrygderetten
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderettenSaksnummer
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithKvalitetsvurdering
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.embedded.Klager
 import no.nav.klage.oppgave.domain.behandling.embedded.PartId
@@ -39,6 +41,7 @@ import java.util.UUID
 
 class TrygderettenSaksnummerServiceTest {
     private val repository = mockk<BehandlingRepository>()
+    private val kakaApiGateway = mockk<KakaApiGateway>()
     private val tilgangService = mockk<TilgangService>(relaxed = true)
     private val publisher = mockk<ApplicationEventPublisher>(relaxed = true)
     private val innloggetSaksbehandlerService = mockk<InnloggetSaksbehandlerService>()
@@ -49,7 +52,7 @@ class TrygderettenSaksnummerServiceTest {
             behandlingRepository = repository,
             tilgangService = tilgangService,
             applicationEventPublisher = publisher,
-            kakaApiGateway = mockk(),
+            kakaApiGateway = kakaApiGateway,
             dokumentService = mockk(),
             dokumentUnderArbeidRepository = dokumentRepository,
             kabalInnstillingerService = mockk(),
@@ -69,6 +72,7 @@ class TrygderettenSaksnummerServiceTest {
             kodeverkService = mockk(),
             klageNotificationsApiClient = notificationsClient,
             kantService = mockk(),
+            kantActivationService = mockk(relaxed = true),
         )
 
     @ParameterizedTest
@@ -360,6 +364,9 @@ class TrygderettenSaksnummerServiceTest {
     private fun prepare(behandling: Behandling) {
         every { repository.findById(behandling.id) } returns Optional.of(behandling)
         every { innloggetSaksbehandlerService.isKabalOppgavestyringAlleEnheter() } returns false
+        every { dokumentRepository.findByBehandlingIdAndMarkertFerdigIsNull(behandling.id) } returns emptySet()
+        every { notificationsClient.getUnreadCount(behandling.id) } returns 0
+        every { kakaApiGateway.getValidationErrors(any<BehandlingWithKvalitetsvurdering>()) } returns emptyList()
         every {
             repository.findIdsByTrygderettenSaksnummerAndFeilregistreringIsNull(
                 trygderettenSaksnummer = any(),

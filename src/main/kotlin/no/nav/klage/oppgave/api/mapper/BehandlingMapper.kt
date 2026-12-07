@@ -28,6 +28,7 @@ import no.nav.klage.oppgave.domain.behandling.AnkebehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingEtterTrygderettenOpphevet
 import no.nav.klage.oppgave.domain.behandling.BehandlingITrygderetten
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualKantReference
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithKantReference
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenMetadata
@@ -431,7 +432,10 @@ class BehandlingMapper(
             dead = person.doed,
             sikkerhetstiltak = person.sikkerhetstiltak(),
             kvalitetsvurderingReference =
-                if (ankebehandling.feilregistrering == null && ankebehandling.kakaKvalitetsvurderingId != null) {
+                if (ankebehandling.kantReference == null &&
+                    ankebehandling.feilregistrering == null &&
+                    ankebehandling.kakaKvalitetsvurderingId != null
+                ) {
                     BehandlingDetaljerView.KvalitetsvurderingReference(
                         id = ankebehandling.kakaKvalitetsvurderingId!!,
                         version = ankebehandling.kakaKvalitetsvurderingVersion,
@@ -444,6 +448,7 @@ class BehandlingMapper(
             fagsystemId = ankebehandling.fagsystem.id,
             paaanketVedtaksdato = ankebehandling.paaanketVedtaksdato,
             forsterketRett = ankebehandling.forsterketRett,
+            kantReference = ankebehandling.kantReference,
             trygderettenSaksnummer = (ankebehandling as? BehandlingWithTrygderettenSaksnummer)?.trygderettenSaksnummer,
             relevantDocumentIdList =
                 ankebehandling.saksdokumenter
@@ -607,7 +612,12 @@ class BehandlingMapper(
             kjennelseMottatt = behandling.kjennelseMottatt,
             paaanketVedtaksdato = (behandling as BehandlingWithTrygderettenMetadata).paaanketVedtaksdato,
             forsterketRett = behandling.forsterketRett,
-            kantReference = (behandling as? BehandlingWithKantReference)?.kantReference,
+            kantReference =
+                when (behandling) {
+                    is BehandlingWithKantReference -> behandling.kantReference
+                    is BehandlingWithEventualKantReference -> behandling.kantReference
+                    else -> null
+                },
             trygderettenSaksnummer =
                 when (behandling) {
                     is BehandlingWithTrygderettenSaksnummer -> behandling.trygderettenSaksnummer
@@ -781,7 +791,8 @@ class BehandlingMapper(
             dead = person.doed,
             sikkerhetstiltak = person.sikkerhetstiltak(),
             kvalitetsvurderingReference =
-                if (gjenopptaksbehandling.feilregistrering == null &&
+                if (gjenopptaksbehandling.kantReference == null &&
+                    gjenopptaksbehandling.feilregistrering == null &&
                     gjenopptaksbehandling.kakaKvalitetsvurderingId != null
                 ) {
                     BehandlingDetaljerView.KvalitetsvurderingReference(
@@ -796,6 +807,7 @@ class BehandlingMapper(
             fagsystemId = gjenopptaksbehandling.fagsystem.id,
             paaanketVedtaksdato = gjenopptaksbehandling.paaanketVedtaksdato,
             forsterketRett = gjenopptaksbehandling.forsterketRett,
+            kantReference = gjenopptaksbehandling.kantReference,
             relevantDocumentIdList =
                 gjenopptaksbehandling.saksdokumenter
                     .map {

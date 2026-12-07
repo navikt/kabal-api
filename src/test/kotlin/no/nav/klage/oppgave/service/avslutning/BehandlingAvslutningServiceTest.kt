@@ -21,6 +21,7 @@ import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.AnkebehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingEtterTrygderettenOpphevet
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualKantReference
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithKantReference
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingFoer2027
@@ -132,7 +133,10 @@ class BehandlingAvslutningServiceTest {
         assertThrows<BehandlingAvsluttetException> {
             behandlingAvslutningService.avsluttBehandling(behandlingId)
         }
-        verify(exactly = 0) { kantService.finalizeSaksdata(any()) }
+        verify(exactly = 0) {
+            kantService.finalizeSaksdata(any<BehandlingWithKantReference>())
+            kantService.finalizeSaksdata(any<BehandlingWithEventualKantReference>())
+        }
     }
 
     @Nested
@@ -1450,7 +1454,7 @@ class BehandlingAvslutningServiceTest {
 
             behandlingAvslutningService.avsluttBehandling(behandlingId)
 
-            verify(exactly = 0) { kantService.finalizeSaksdata(any()) }
+            verify(exactly = 0) { kantService.finalizeSaksdata(any<BehandlingWithKantReference>()) }
             assertNotNull(behandling.ferdigstilling?.avsluttet)
             verify(exactly = 1) { applicationEventPublisher.publishEvent(any<Any>()) }
             verify(exactly = 1) { ankebehandlingService.createAnkebehandlingEtter2027FromAnkeITrygderettenbehandlingEtter2027(any()) }
@@ -1504,7 +1508,7 @@ class BehandlingAvslutningServiceTest {
 
             behandlingAvslutningService.avsluttBehandling(behandlingId)
 
-            verify(exactly = 0) { kantService.finalizeSaksdata(any()) }
+            verify(exactly = 0) { kantService.finalizeSaksdata(any<BehandlingWithKantReference>()) }
             assertNotNull(behandling.ferdigstilling?.avsluttet)
             verify(exactly = 1) { applicationEventPublisher.publishEvent(any<Any>()) }
             verify(exactly = 1) { ankebehandlingService.createAnkebehandlingEtter2027FromAnkeITrygderettenbehandlingEtter2027(any()) }
@@ -3557,7 +3561,7 @@ class BehandlingAvslutningServiceTest {
 
             behandlingAvslutningService.avsluttBehandling(behandlingId)
 
-            verify(exactly = 0) { kantService.finalizeSaksdata(any()) }
+            verify(exactly = 0) { kantService.finalizeSaksdata(any<BehandlingWithKantReference>()) }
             assertNotNull(behandling.ferdigstilling?.avsluttet)
             verify(exactly = 1) { applicationEventPublisher.publishEvent(any<Any>()) }
             verify(exactly = 1) {
@@ -3779,6 +3783,14 @@ class BehandlingAvslutningServiceTest {
                 Type.BEGJAERING_OM_GJENOPPTAK_I_TRYGDERETTEN_FOER_2027,
             )
 
+        fun legacyTypesWithKantReference(): List<Type> =
+            listOf(
+                Type.ANKE_FOER_2027,
+                Type.ANKE_I_TRYGDERETTEN_FOER_2027,
+                Type.BEGJAERING_OM_GJENOPPTAK_FOER_2027,
+                Type.BEGJAERING_OM_GJENOPPTAK_I_TRYGDERETTEN_FOER_2027,
+            )
+
         @ParameterizedTest
         @MethodSource("kantTypes")
         fun `Kant data is finalized for all supported behandling types`(type: Type) {
@@ -3812,11 +3824,31 @@ class BehandlingAvslutningServiceTest {
         @MethodSource("typesWithoutKantReference")
         fun `Kant data is not finalized for behandling types without Kant reference`(type: Type) {
             val behandling = createBehandling(type = type, utfall = typeToUtfall.getValue(type).first())
+            if (behandling is BehandlingWithEventualKantReference) {
+                every { behandling.kantReference } returns null
+            }
             every { behandlingService.getBehandlingEagerForReadWithoutCheckForAccess(any()) } returns behandling
 
             behandlingAvslutningService.avsluttBehandling(behandlingId)
 
-            verify(exactly = 0) { kantService.finalizeSaksdata(any()) }
+            verify(exactly = 0) {
+                kantService.finalizeSaksdata(any<BehandlingWithKantReference>())
+                kantService.finalizeSaksdata(any<BehandlingWithEventualKantReference>())
+            }
+        }
+
+        @ParameterizedTest
+        @MethodSource("legacyTypesWithKantReference")
+        fun `Kant data is finalized for legacy behandling types with reference`(type: Type) {
+            val behandling = createBehandling(type = type, utfall = typeToUtfall.getValue(type).first())
+            val kantReference = UUID.randomUUID()
+            val eventualBehandling = behandling as BehandlingWithEventualKantReference
+            every { eventualBehandling.kantReference } returns kantReference
+            every { behandlingService.getBehandlingEagerForReadWithoutCheckForAccess(any()) } returns behandling
+
+            behandlingAvslutningService.avsluttBehandling(behandlingId)
+
+            verify(exactly = 1) { kantService.finalizeSaksdata(eventualBehandling) }
         }
 
         @Test
@@ -3859,6 +3891,24 @@ class BehandlingAvslutningServiceTest {
             verify(exactly = 0) {
                 ankeITrygderettenbehandlingService.createAnkeITrygderettenbehandlingEtter2027(any())
             }
+            verify(exactly = 0) { kafkaEventRepository.save(any()) }
+            verify(exactly = 0) { applicationEventPublisher.publishEvent(any()) }
+            verify(exactly = 0) { behandling.ferdigstilling = any() }
+        }
+
+        @ParameterizedTest
+        @MethodSource("legacyTypesWithKantReference")
+        fun `legacy Kant finalization failure prevents completion`(type: Type) {
+            val behandling = createBehandling(type = type, utfall = typeToUtfall.getValue(type).first())
+            val eventualBehandling = behandling as BehandlingWithEventualKantReference
+            every { eventualBehandling.kantReference } returns UUID.randomUUID()
+            every { behandlingService.getBehandlingEagerForReadWithoutCheckForAccess(any()) } returns behandling
+            every { kantService.finalizeSaksdata(eventualBehandling) } throws IllegalStateException("Kant unavailable")
+
+            assertThrows<IllegalStateException> {
+                behandlingAvslutningService.avsluttBehandling(behandlingId)
+            }
+
             verify(exactly = 0) { kafkaEventRepository.save(any()) }
             verify(exactly = 0) { applicationEventPublisher.publishEvent(any()) }
             verify(exactly = 0) { behandling.ferdigstilling = any() }
@@ -4117,6 +4167,9 @@ class BehandlingAvslutningServiceTest {
             every { behandling.ignoreGosysOppgave } returns false
             every { behandling.gosysOppgaveId } returns if (gosysOppgaveRequired) 123L else null
             every { behandling.gosysOppgaveUpdate } returns if (gosysOppgaveRequired) mockk<GosysOppgaveUpdate>() else null
+            if (behandling is BehandlingWithEventualKantReference) {
+                every { behandling.kantReference } returns null
+            }
             every { behandling.ferdigstilling } returns
                 Ferdigstilling(
                     avsluttet = null,

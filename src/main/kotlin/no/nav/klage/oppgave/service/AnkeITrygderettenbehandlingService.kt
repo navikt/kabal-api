@@ -53,6 +53,7 @@ class AnkeITrygderettenbehandlingService(
     private val gosysOppgaveService: GosysOppgaveService,
     private val innloggetSaksbehandlerService: InnloggetSaksbehandlerService,
     private val kantService: KantService,
+    private val kantActivationService: KantActivationService,
 ) {
     companion object {
         @Suppress("JAVA_CLASS_ON_COMPANION")
@@ -61,9 +62,23 @@ class AnkeITrygderettenbehandlingService(
     }
 
     fun createAnkeITrygderettenbehandlingFoer2027(input: AnkeITrygderettenbehandlingFoer2027Input): AnkeITrygderettenbehandlingFoer2027 {
+        val behandlingId = UUID.randomUUID()
+        val kantReference =
+            if (kantActivationService.isActive()) {
+                kantService
+                    .createSaksdataInKant(
+                        kabalReference = behandlingId,
+                        sakstype = input.type,
+                        ytelse = input.ytelse,
+                        trygderettenSaksnummer = null,
+                    ).id
+            } else {
+                null
+            }
         val ankeITrygderettenbehandling =
             ankeITrygderettenbehandlingFoer2027Repository.save(
                 AnkeITrygderettenbehandlingFoer2027(
+                    id = behandlingId,
                     klager = input.klager.copy(),
                     sakenGjelder = input.sakenGjelder?.copy() ?: input.klager.toSakenGjelder(),
                     prosessfullmektig = input.prosessfullmektig,
@@ -93,6 +108,7 @@ class AnkeITrygderettenbehandlingService(
                     gosysOppgaveRequired = input.gosysOppgaveRequired,
                     initiatingSystem = input.initiatingSystem,
                     previousBehandlingId = input.previousBehandlingId,
+                    kantReference = kantReference,
                 ),
             )
         logger.debug("Created ankeITrygderettenbehandlingFoer2027 {}", ankeITrygderettenbehandling.id)
