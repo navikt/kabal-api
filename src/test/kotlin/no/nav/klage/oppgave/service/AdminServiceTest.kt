@@ -49,7 +49,6 @@ internal class AdminServiceTest {
             slackClient = slackClient,
             kabalInnstillingerService = kabalInnstillingerService,
             applicationEventPublisher = mockk(relaxed = true),
-            entityManager = mockk(relaxed = true),
             schedulerHealthGate = mockk(relaxed = true),
             merkantilRepository = mockk(relaxed = true),
             sakPersongalleriRepository = mockk(relaxed = true),

@@ -1,6 +1,5 @@
 package no.nav.klage.oppgave.service
 
-import jakarta.persistence.EntityManager
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock
 import no.nav.klage.dokument.clients.klagefileapi.FileApiClient
 import no.nav.klage.dokument.domain.dokumenterunderarbeid.DokumentUnderArbeidAsHoveddokument
@@ -101,7 +100,6 @@ class AdminService(
     private val slackClient: SlackClient,
     private val kabalInnstillingerService: KabalInnstillingerService,
     private val applicationEventPublisher: ApplicationEventPublisher,
-    private val entityManager: EntityManager,
     private val schedulerHealthGate: SchedulerHealthGate,
     private val merkantilRepository: TaskListMerkantilRepository,
     private val sakPersongalleriRepository: SakPersongalleriRepository,
