@@ -39,6 +39,7 @@ import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.AnkebehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingEtterTrygderettenOpphevet
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualKantReference
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithMottakDokument
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithVarsletBehandlingstid
 import no.nav.klage.oppgave.domain.behandling.GjenopptaksbehandlingEtter2027
@@ -1200,7 +1201,8 @@ class AdminService(
 
         candidates.forEach { behandling ->
             transactionTemplate.execute {
-                kantService.updateSaksdata(behandling = behandling)
+                val currentBehandling = behandlingRepository.findByIdEager(behandling.id)
+                kantService.updateSaksdata(behandling = currentBehandling as BehandlingWithEventualKantReference)
             }
         }
     }

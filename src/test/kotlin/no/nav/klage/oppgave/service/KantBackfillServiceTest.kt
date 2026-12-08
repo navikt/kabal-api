@@ -57,7 +57,7 @@ class KantBackfillServiceTest {
 
         inactiveService.runBackfill(ACTIVE_NOW)
 
-        verify(exactly = 0) { repository.findKantBackfillCandidates(any()) }
+        verify(exactly = 0) { repository.findKantBackfillCandidateIds(any()) }
     }
 
     @Test
@@ -74,7 +74,7 @@ class KantBackfillServiceTest {
 
         futureService.runBackfill(ACTIVE_NOW)
 
-        verify(exactly = 0) { repository.findKantBackfillCandidates(any()) }
+        verify(exactly = 0) { repository.findKantBackfillCandidateIds(any()) }
     }
 
     @Test
@@ -83,7 +83,7 @@ class KantBackfillServiceTest {
 
         service.runBackfill(ACTIVE_NOW)
 
-        verify(exactly = 0) { repository.findKantBackfillCandidates(any()) }
+        verify(exactly = 0) { repository.findKantBackfillCandidateIds(any()) }
     }
 
     @Test
@@ -95,7 +95,10 @@ class KantBackfillServiceTest {
                 mockBehandling(type = Type.BEGJAERING_OM_GJENOPPTAK_FOER_2027, feilregistrert = true),
                 mockBehandling(type = Type.ANKE_I_TRYGDERETTEN_FOER_2027, completed = true),
             )
-        every { repository.findKantBackfillCandidates(any()) } returns cases.map { it.behandling }
+        every { repository.findKantBackfillCandidateIds(any()) } returns cases.map { it.id }
+        cases.forEach { case ->
+            every { repository.findByIdEager(case.id) } returns case.behandling
+        }
 
         service.runBackfill(ACTIVE_NOW)
 
@@ -109,6 +112,10 @@ class KantBackfillServiceTest {
             }
         }
         verify(exactly = 0) { repository.save(any<Behandling>()) }
+        verify(exactly = 0) { kantService.updateSaksdata(any<BehandlingWithEventualKantReference>()) }
+        cases.forEach { case ->
+            verify(exactly = 1) { repository.findByIdEager(case.id) }
+        }
     }
 
     @Test
@@ -127,14 +134,16 @@ class KantBackfillServiceTest {
                     trygderettenSaksnummer = "2026-202",
                 ),
             )
-        every { repository.findKantBackfillCandidates(any()) } returns cases.map { it.behandling }
+        every { repository.findKantBackfillCandidateIds(any()) } returns cases.map { it.id }
         cases.forEach { case ->
+            every { repository.findByIdEager(case.id) } returns case.behandling
             assertThat(case.kantReference.kantReference).isNull()
             assertThat(case.behandling.feilregistrering).isNull()
             assertThat(case.behandling.ferdigstilling).isNull()
         }
         cases.forEach { case ->
             every { repository.save(case.behandling) } returns case.behandling
+            every { kantService.updateSaksdata(case.kantReference) } returns Unit
             every {
                 kantService.createSaksdataInKant(
                     kabalReference = case.id,
@@ -163,9 +172,20 @@ class KantBackfillServiceTest {
             }
             verify { case.kantReference.kantReference = kantId }
             verify { repository.save(case.behandling) }
+            verify(exactly = 1) { kantService.updateSaksdata(case.kantReference) }
+            verify(exactly = 1) { repository.findByIdEager(case.id) }
+            verifyOrder {
+                kantService.createSaksdataInKant(
+                    kabalReference = case.id,
+                    sakstype = case.type,
+                    ytelse = case.ytelse,
+                )
+                case.kantReference.kantReference = kantId
+                repository.save(case.behandling)
+                kantService.updateSaksdata(case.kantReference)
+            }
         }
-        verify(exactly = 1) { repository.findKantBackfillCandidates(25) }
-        verify(exactly = 0) { repository.findByIdEager(any()) }
+        verify(exactly = 1) { repository.findKantBackfillCandidateIds(25) }
         verify(exactly = 0) { repository.findById(any()) }
     }
 
@@ -174,8 +194,10 @@ class KantBackfillServiceTest {
         every { schedulerHealthGate.isReady() } returns true
         val case = mockBehandling(type = Type.ANKE_FOER_2027)
         val kantId = UUID.randomUUID()
-        every { repository.findKantBackfillCandidates(any()) } returns listOf(case.behandling)
+        every { repository.findKantBackfillCandidateIds(any()) } returns listOf(case.id)
+        every { repository.findByIdEager(case.id) } returns case.behandling
         every { repository.save(case.behandling) } returns case.behandling
+        every { kantService.updateSaksdata(case.kantReference) } returns Unit
         every { case.kantReference.kantReference } returnsMany listOf(null, kantId)
         every {
             kantService.createSaksdataInKant(
@@ -202,6 +224,9 @@ class KantBackfillServiceTest {
             )
         }
         verify(exactly = 1) { repository.save(case.behandling) }
+        verify(exactly = 2) { repository.findKantBackfillCandidateIds(25) }
+        verify(exactly = 2) { repository.findByIdEager(case.id) }
+        verify(exactly = 1) { kantService.updateSaksdata(case.kantReference) }
     }
 
     @Test
@@ -211,9 +236,9 @@ class KantBackfillServiceTest {
         val failed = mockBehandling(type = Type.ANKE_I_TRYGDERETTEN_FOER_2027)
         val last = mockBehandling(type = Type.BEGJAERING_OM_GJENOPPTAK_FOER_2027)
         val cases = listOf(first, failed, last)
-        every { repository.findKantBackfillCandidates(any()) } returns cases.map { it.behandling }
-        every { kantService.updateSaksdata(any<BehandlingWithEventualKantReference>()) } returns Unit
+        every { repository.findKantBackfillCandidateIds(any()) } returns cases.map { it.id }
         cases.forEach { case ->
+            every { repository.findByIdEager(case.id) } returns case.behandling
             every { repository.save(case.behandling) } returns case.behandling
             every {
                 kantService.createSaksdataInKant(
@@ -221,24 +246,44 @@ class KantBackfillServiceTest {
                     sakstype = case.type,
                     ytelse = case.ytelse,
                 )
-            } answers {
-                if (case.id == failed.id) {
-                    throw IllegalStateException("synthetic failure")
-                }
+            } returns
                 KantSaksdata(
                     id = case.id,
                     kabalReference = case.id,
                     sakstype = case.type,
                     ytelse = case.ytelse,
                 )
+            every { kantService.updateSaksdata(case.kantReference) } answers {
+                if (case.id == failed.id) {
+                    throw IllegalStateException("synthetic failure")
+                }
             }
         }
 
         service.runBackfill(ACTIVE_NOW)
 
         verify { repository.save(first.behandling) }
-        verify(exactly = 0) { repository.save(failed.behandling) }
+        verify { repository.save(failed.behandling) }
         verify { repository.save(last.behandling) }
+        verify(exactly = 1) { kantService.updateSaksdata(first.kantReference) }
+        verify(exactly = 1) { kantService.updateSaksdata(failed.kantReference) }
+        verify(exactly = 1) { kantService.updateSaksdata(last.kantReference) }
+        cases.forEach { case ->
+            verify(exactly = 1) { repository.findByIdEager(case.id) }
+        }
+        verifyOrder {
+            transactionManager.getTransaction(
+                match { it.propagationBehavior == TransactionDefinition.PROPAGATION_REQUIRES_NEW },
+            )
+            repository.findByIdEager(failed.id)
+            kantService.createSaksdataInKant(
+                kabalReference = failed.id,
+                sakstype = failed.type,
+                ytelse = failed.ytelse,
+            )
+            repository.save(failed.behandling)
+            kantService.updateSaksdata(failed.kantReference)
+        }
         verify(exactly = 3) {
             transactionManager.getTransaction(
                 match { it.propagationBehavior == TransactionDefinition.PROPAGATION_REQUIRES_NEW },
