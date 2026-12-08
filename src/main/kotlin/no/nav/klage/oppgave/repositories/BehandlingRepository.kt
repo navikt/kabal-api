@@ -71,6 +71,27 @@ interface BehandlingRepository :
     )
     fun findIdsByTrygderettenSaksnummerAndFeilregistreringIsNull(trygderettenSaksnummer: String): List<UUID>
 
+    @Query(
+        value = """
+            SELECT *
+            FROM klage.behandling
+            WHERE behandling_type IN (
+                'anke_foer_2027',
+                'anke_i_trygderetten_foer_2027',
+                'gjenopptak',
+                'gjenopptak_i_trygderetten'
+            )
+            AND dato_behandling_avsluttet IS NULL
+            AND dato_behandling_avsluttet_av_saksbehandler IS NULL
+            AND feilregistrering_registered IS NULL
+            AND kant_reference IS NULL
+            ORDER BY id
+            LIMIT :limit
+        """,
+        nativeQuery = true,
+    )
+    fun findKantBackfillCandidates(limit: Int): List<Behandling>
+
     fun findByFerdigstillingAvsluttetIsNullAndFerdigstillingAvsluttetAvSaksbehandlerIsNotNullAndFeilregistreringIsNull(): List<Behandling>
 
     fun findByFeilregistreringIsNull(): List<Behandling>

@@ -42,6 +42,7 @@ class GjenopptaksbehandlingServiceTest {
     private val kakaVersionUtil = mockk<KakaVersionUtil>()
     private val kvalitetsvurderingId = UUID.randomUUID()
     private val kantService = mockk<KantService>()
+    private val kantActivationService = mockk<KantActivationService>()
 
     private val service =
         GjenopptaksbehandlingService(
@@ -54,10 +55,12 @@ class GjenopptaksbehandlingServiceTest {
             systembrukerIdent = "SYSTEMBRUKER",
             kakaVersionUtil = kakaVersionUtil,
             kantService = kantService,
+            kantActivationService = kantActivationService,
         )
 
     @BeforeEach
     fun setUp() {
+        every { kantActivationService.isActive(any()) } returns false
         every { kakaVersionUtil.getKakaVersion() } returns 2
         every { kakaApiGateway.createKvalitetsvurdering(2) } returns
             KakaOutput(kvalitetsvurderingId = kvalitetsvurderingId, kvalitetsvurderingVersion = 2)
@@ -74,7 +77,54 @@ class GjenopptaksbehandlingServiceTest {
 
         assertThat(result).isExactlyInstanceOf(GjenopptaksbehandlingFoer2027::class.java)
         assertThat((result).paaanketVedtaksdato).isNull()
+        assertThat(result.kantReference).isNull()
+        verify(exactly = 0) {
+            kantService.createSaksdataInKant(
+                kabalReference = any(),
+                sakstype = any(),
+                ytelse = any(),
+            )
+        }
         verify(exactly = 0) { behandlingService.resolvePaaanketVedtaksdatoFromPreviousBehandling(any()) }
+    }
+
+    @Test
+    fun `creates GjenopptaksbehandlingFoer2027 with Kant reference before saving when activation is enabled`() {
+        every { kantActivationService.isActive(any()) } returns true
+        val kantId = UUID.randomUUID()
+        lateinit var savedEntity: GjenopptaksbehandlingFoer2027
+
+        every {
+            kantService.createSaksdataInKant(
+                kabalReference = any(),
+                sakstype = Type.BEGJAERING_OM_GJENOPPTAK_FOER_2027,
+                ytelse = Ytelse.OMS_OMP,
+            )
+        } answers {
+            KantSaksdata(
+                id = kantId,
+                kabalReference = firstArg(),
+                sakstype = secondArg(),
+                ytelse = thirdArg(),
+            )
+        }
+        every { repositoryFoer2027.save(any<GjenopptaksbehandlingFoer2027>()) } answers {
+            savedEntity = firstArg()
+            assertThat(savedEntity.kantReference).isEqualTo(kantId)
+            savedEntity
+        }
+
+        val result = service.createGjenopptaksbehandlingFoer2027FromMottak(mottak(isBasedOnJournalpost = true))
+
+        verify(exactly = 1) {
+            kantService.createSaksdataInKant(
+                kabalReference = savedEntity.id,
+                sakstype = Type.BEGJAERING_OM_GJENOPPTAK_FOER_2027,
+                ytelse = Ytelse.OMS_OMP,
+            )
+        }
+        assertThat(result.kantReference).isEqualTo(kantId)
+        assertThat(result).isSameAs(savedEntity)
     }
 
     @Test
@@ -146,6 +196,48 @@ class GjenopptaksbehandlingServiceTest {
     }
 
     @Test
+    fun `new Gjenopptaksbehandling based on a GjenopptakITrygderettenbehandling receives Kant reference before saving when active`() {
+        every { kantActivationService.isActive(any()) } returns true
+        val source = gjenopptakITrygderettenSource()
+        val kantId = UUID.randomUUID()
+        lateinit var savedEntity: GjenopptaksbehandlingFoer2027
+
+        every {
+            kantService.createSaksdataInKant(
+                kabalReference = any(),
+                sakstype = Type.BEGJAERING_OM_GJENOPPTAK_FOER_2027,
+                ytelse = Ytelse.OMS_OMP,
+            )
+        } answers {
+            KantSaksdata(
+                id = kantId,
+                kabalReference = firstArg(),
+                sakstype = secondArg(),
+                ytelse = thirdArg(),
+            )
+        }
+        every { repositoryFoer2027.save(any<GjenopptaksbehandlingFoer2027>()) } answers {
+            savedEntity = firstArg()
+            assertThat(savedEntity.kantReference).isEqualTo(kantId)
+            savedEntity
+        }
+
+        val result =
+            service.createGjenopptaksbehandlingFoer2027FromGjenopptakITrygderettenbehandlingFoer2027(source)
+
+        verify(exactly = 1) {
+            kantService.createSaksdataInKant(
+                kabalReference = savedEntity.id,
+                sakstype = Type.BEGJAERING_OM_GJENOPPTAK_FOER_2027,
+                ytelse = source.ytelse,
+            )
+        }
+        assertThat(result.kantReference).isEqualTo(kantId)
+        assertThat(result.previousBehandlingId).isEqualTo(source.id)
+        assertThat(result).isSameAs(savedEntity)
+    }
+
+    @Test
     fun `creates a GjenopptaksbehandlingEtter2027 with Kant reference before saving`() {
         val targetType = Type.BEGJAERING_OM_GJENOPPTAK_ETTER_2027
         val trygderettenSaksnummer = "20261234"
@@ -157,7 +249,6 @@ class GjenopptaksbehandlingServiceTest {
                 kabalReference = any(),
                 sakstype = targetType,
                 ytelse = Ytelse.OMS_OMP,
-                trygderettenSaksnummer = trygderettenSaksnummer,
             )
         } answers {
             KantSaksdata(
@@ -187,7 +278,6 @@ class GjenopptaksbehandlingServiceTest {
                 kabalReference = savedEntity.id,
                 sakstype = targetType,
                 ytelse = Ytelse.OMS_OMP,
-                trygderettenSaksnummer = trygderettenSaksnummer,
             )
         }
         assertThat(result.kantReference).isEqualTo(kantId)
@@ -202,7 +292,6 @@ class GjenopptaksbehandlingServiceTest {
                 kabalReference = any(),
                 sakstype = any(),
                 ytelse = any(),
-                trygderettenSaksnummer = any(),
             )
         } throws kantException
 
@@ -250,6 +339,37 @@ class GjenopptaksbehandlingServiceTest {
         gosysOppgaveId = null,
         trygderettenSaksnummer = trygderettenSaksnummer,
     )
+
+    private fun gjenopptakITrygderettenSource() =
+        GjenopptakITrygderettenbehandlingFoer2027(
+            id = UUID.randomUUID(),
+            sendtTilTrygderetten = LocalDateTime.of(2024, 1, 1, 0, 0),
+            paaanketVedtaksdato = LocalDate.of(2025, 1, 1),
+            forsterketRett = true,
+            previousBehandlingId = null,
+            klager = klager(),
+            sakenGjelder = sakenGjelder(),
+            prosessfullmektig = null,
+            ytelse = Ytelse.OMS_OMP,
+            type = Type.BEGJAERING_OM_GJENOPPTAK_I_TRYGDERETTEN_FOER_2027,
+            kildeReferanse = "source-ref",
+            fagsystem = Fagsystem.K9,
+            fagsakId = "case-id",
+            sakstype = Sakstype.FAGSAK,
+            arkivsaksnummer = null,
+            mottattKlageinstans = LocalDateTime.of(2024, 1, 1, 0, 0),
+            frist = LocalDate.of(2024, 4, 1),
+            tildeling =
+                Tildeling(
+                    saksbehandlerident = "Z12345",
+                    enhet = "4219",
+                    tidspunkt = LocalDateTime.of(2024, 1, 2, 0, 0),
+                ),
+            previousSaksbehandlerident = "Z12345",
+            gosysOppgaveId = null,
+            gosysOppgaveRequired = false,
+            initiatingSystem = Behandling.InitiatingSystem.KABAL,
+        )
 
     private fun klager() =
         Klager(

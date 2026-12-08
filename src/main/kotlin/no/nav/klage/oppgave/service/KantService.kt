@@ -8,13 +8,16 @@ import no.nav.klage.oppgave.clients.kant.KantAvslutningInput
 import no.nav.klage.oppgave.clients.kant.KantSaksdata
 import no.nav.klage.oppgave.clients.kant.KantSaksdataInput
 import no.nav.klage.oppgave.clients.kant.KantUpdateInput
-import no.nav.klage.oppgave.domain.behandling.AnkeITrygderettenbehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
+import no.nav.klage.oppgave.domain.behandling.AnkebehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
+import no.nav.klage.oppgave.domain.behandling.BehandlingITrygderetten
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualKantReference
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithKantReference
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenSaksnummer
-import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.GjenopptaksbehandlingEtter2027
+import no.nav.klage.oppgave.domain.behandling.GjenopptaksbehandlingFoer2027
 import no.nav.klage.oppgave.exceptions.InvalidProperty
 import no.nav.klage.oppgave.util.getLogger
 import org.springframework.stereotype.Service
@@ -33,7 +36,6 @@ class KantService(
         kabalReference: UUID,
         sakstype: Type,
         ytelse: Ytelse,
-        trygderettenSaksnummer: String?,
     ): KantSaksdata {
         val response =
             kantApiClient.createSaksdata(
@@ -41,24 +43,44 @@ class KantService(
                     kabalReference = kabalReference,
                     sakstype = sakstype,
                     ytelse = ytelse,
-                    trygderettenSaksnummer = trygderettenSaksnummer,
                 ),
             )
         return response
     }
 
     fun finalizeSaksdata(behandling: BehandlingWithKantReference) {
-        behandling as Behandling
+        finalizeSaksdata(
+            behandling = behandling as Behandling,
+            kantReference = behandling.kantReference,
+        )
+    }
+
+    fun finalizeSaksdata(behandling: BehandlingWithEventualKantReference) {
+        val kantReference = behandling.kantReference ?: return
+        finalizeSaksdata(
+            behandling = behandling as Behandling,
+            kantReference = kantReference,
+        )
+    }
+
+    private fun finalizeSaksdata(
+        behandling: Behandling,
+        kantReference: UUID,
+    ) {
         check(behandling.feilregistrering == null) { "Cannot finalize Kant for feilregistrert behandling" }
         val tilknyttetEnhet = Enhet.entries.find { it.navn == behandling.tildeling?.enhet!! }
         val sakITrygderettenOpprettet =
-            if (behandling is AnkeITrygderettenbehandlingEtter2027 || behandling is GjenopptakITrygderettenbehandlingEtter2027) {
+            if (behandling is BehandlingITrygderetten) {
                 behandling.sendtTilTrygderetten.toLocalDate()
             } else {
                 null
             }
         val mottattKlageinstans =
-            if (behandling is AnkebehandlingEtter2027 || behandling is GjenopptaksbehandlingEtter2027) {
+            if (behandling is AnkebehandlingFoer2027 ||
+                behandling is AnkebehandlingEtter2027 ||
+                behandling is GjenopptaksbehandlingFoer2027 ||
+                behandling is GjenopptaksbehandlingEtter2027
+            ) {
                 behandling.mottattKlageinstans.toLocalDate()
             } else {
                 null
@@ -75,11 +97,10 @@ class KantService(
                 mottattKlageinstans = mottattKlageinstans,
                 tilknyttetEnhetId = tilknyttetEnhet!!.id,
                 tilbakekreving = behandling.tilbakekreving,
-                trygderettenSaksnummer =
-                    if (behandling is BehandlingWithTrygderettenSaksnummer) behandling.trygderettenSaksnummer else null,
+                trygderettenSaksnummer = getTrygderettenSaksnummer(behandling),
             )
 
-        kantApiClient.finalizeSaksdata(id = behandling.kantReference, input = input)
+        kantApiClient.finalizeSaksdata(id = kantReference, input = input)
     }
 
     fun updateSaksdata(behandling: BehandlingWithKantReference) {
@@ -87,8 +108,7 @@ class KantService(
         val input =
             KantUpdateInput(
                 registreringshjemmelIdSet = behandling.registreringshjemler.map { it.id }.toSet(),
-                trygderettenSaksnummer =
-                    if (behandling is BehandlingWithTrygderettenSaksnummer) behandling.trygderettenSaksnummer else null,
+                trygderettenSaksnummer = getTrygderettenSaksnummer(behandling),
             )
         kantApiClient.updateSaksdata(id = behandling.kantReference, input = input)
     }
@@ -97,11 +117,27 @@ class KantService(
         kantApiClient.deleteSaksdata(id = behandling.kantReference)
     }
 
-    fun getValidationErrors(behandling: BehandlingWithKantReference): List<InvalidProperty> =
-        kantApiClient.getValidationErrors(kantId = behandling.kantReference).validationErrors.map {
+    fun deleteSaksdata(behandling: BehandlingWithEventualKantReference) {
+        behandling.kantReference?.let { kantApiClient.deleteSaksdata(id = it) }
+    }
+
+    fun getValidationErrors(behandling: BehandlingWithKantReference): List<InvalidProperty> = getValidationErrors(behandling.kantReference)
+
+    fun getValidationErrors(behandling: BehandlingWithEventualKantReference): List<InvalidProperty> =
+        behandling.kantReference?.let(::getValidationErrors) ?: emptyList()
+
+    private fun getValidationErrors(kantReference: UUID): List<InvalidProperty> =
+        kantApiClient.getValidationErrors(kantId = kantReference).validationErrors.map {
             InvalidProperty(
                 field = it.field,
                 reason = it.reason,
             )
+        }
+
+    private fun getTrygderettenSaksnummer(behandling: Behandling): String? =
+        when (behandling) {
+            is BehandlingWithTrygderettenSaksnummer -> behandling.trygderettenSaksnummer
+            is BehandlingWithEventualTrygderettenSaksnummer -> behandling.trygderettenSaksnummer
+            else -> null
         }
 }

@@ -18,11 +18,13 @@ import no.nav.klage.oppgave.clients.norg2.Norg2Client
 import no.nav.klage.oppgave.domain.behandling.AnkeITrygderettenbehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.AnkeITrygderettenbehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
+import no.nav.klage.oppgave.domain.behandling.AnkebehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingITrygderetten
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.GjenopptaksbehandlingEtter2027
+import no.nav.klage.oppgave.domain.behandling.GjenopptaksbehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.Klagebehandling
 import no.nav.klage.oppgave.domain.behandling.embedded.Klager
 import no.nav.klage.oppgave.domain.behandling.embedded.MedunderskriverTildeling
@@ -181,6 +183,108 @@ class BehandlingMapperTest {
         )
     }
 
+    @Test
+    fun `maps optional Kant references for all legacy anke and gjenopptak types`() {
+        val kantReference = UUID.fromString("60000000-0000-0000-0000-000000000003")
+        stubMappingDependencies()
+
+        listOf(
+            behandlingMapper.mapAnkebehandlingFoer2027ToBehandlingDetaljerView(
+                ankebehandling = createAnkebehandlingFoer2027(kantReference),
+                person = testPerson,
+            ) to kantReference,
+            behandlingMapper.mapAnkebehandlingFoer2027ToBehandlingDetaljerView(
+                ankebehandling = createAnkebehandlingFoer2027(null),
+                person = testPerson,
+            ) to null,
+            behandlingMapper.mapGjenopptaksbehandlingFoer2027ToBehandlingDetaljerView(
+                gjenopptaksbehandling = createGjenopptaksbehandlingFoer2027(kantReference),
+                person = testPerson,
+            ) to kantReference,
+            behandlingMapper.mapGjenopptaksbehandlingFoer2027ToBehandlingDetaljerView(
+                gjenopptaksbehandling = createGjenopptaksbehandlingFoer2027(null),
+                person = testPerson,
+            ) to null,
+            behandlingMapper.mapBehandlingITrygderettenbehandlingToBehandlingDetaljerView(
+                behandling = createAnkeITrygderettenbehandlingFoer2027(trygderettenSaksnummer = "2026123", kantReference = kantReference),
+                person = testPerson,
+            ) to kantReference,
+            behandlingMapper.mapBehandlingITrygderettenbehandlingToBehandlingDetaljerView(
+                behandling = createAnkeITrygderettenbehandlingFoer2027(trygderettenSaksnummer = "2026123", kantReference = null),
+                person = testPerson,
+            ) to null,
+            behandlingMapper.mapBehandlingITrygderettenbehandlingToBehandlingDetaljerView(
+                behandling =
+                    createGjenopptakITrygderettenbehandlingFoer2027(
+                        trygderettenSaksnummer = "2026124",
+                        kantReference = kantReference,
+                    ),
+                person = testPerson,
+            ) to kantReference,
+            behandlingMapper.mapBehandlingITrygderettenbehandlingToBehandlingDetaljerView(
+                behandling = createGjenopptakITrygderettenbehandlingFoer2027(trygderettenSaksnummer = "2026124", kantReference = null),
+                person = testPerson,
+            ) to null,
+        ).forEach { (view, expectedKantReference) ->
+            assertKantReference(view, expectedKantReference)
+        }
+    }
+
+    @Test
+    fun `maps only Kant reference when both Kant and Kaka references are set for legacy anke and gjenopptak`() {
+        val kantReference = UUID.fromString("60000000-0000-0000-0000-000000000004")
+        val kakaReferenceId = UUID.fromString("60000000-0000-0000-0000-000000000005")
+        stubMappingDependencies()
+
+        val ankebehandlingWithBothReferences = createAnkebehandlingFoer2027(kantReference, kakaReferenceId)
+        val gjenopptaksbehandlingWithBothReferences = createGjenopptaksbehandlingFoer2027(kantReference, kakaReferenceId)
+        val bothReferenceViews =
+            listOf(
+                behandlingMapper.mapAnkebehandlingFoer2027ToBehandlingDetaljerView(
+                    ankebehandling = ankebehandlingWithBothReferences,
+                    person = testPerson,
+                ),
+                behandlingMapper.mapGjenopptaksbehandlingFoer2027ToBehandlingDetaljerView(
+                    gjenopptaksbehandling = gjenopptaksbehandlingWithBothReferences,
+                    person = testPerson,
+                ),
+            )
+
+        bothReferenceViews.forEach { view ->
+            assertThat(view.kvalitetsvurderingReference).isNull()
+            assertKantReference(view = view, expectedKantReference = kantReference)
+            assertThat(jacksonObjectMapper().writeValueAsString(view))
+                .contains("\"kvalitetsvurderingReference\":null")
+        }
+        assertThat(ankebehandlingWithBothReferences.kakaKvalitetsvurderingId).isEqualTo(kakaReferenceId)
+        assertThat(gjenopptaksbehandlingWithBothReferences.kakaKvalitetsvurderingId).isEqualTo(kakaReferenceId)
+
+        val kakaOnlyViews =
+            listOf(
+                behandlingMapper.mapAnkebehandlingFoer2027ToBehandlingDetaljerView(
+                    ankebehandling =
+                        createAnkebehandlingFoer2027(
+                            kantReference = null,
+                            kakaReferenceId = kakaReferenceId,
+                        ),
+                    person = testPerson,
+                ),
+                behandlingMapper.mapGjenopptaksbehandlingFoer2027ToBehandlingDetaljerView(
+                    gjenopptaksbehandling =
+                        createGjenopptaksbehandlingFoer2027(
+                            kantReference = null,
+                            kakaReferenceId = kakaReferenceId,
+                        ),
+                    person = testPerson,
+                ),
+            )
+
+        kakaOnlyViews.forEach { view ->
+            assertThat(view.kvalitetsvurderingReference?.id).isEqualTo(kakaReferenceId)
+            assertKantReference(view = view, expectedKantReference = null)
+        }
+    }
+
     private fun assertTrygderettenSaksnummerIsMapped(
         behandling: BehandlingITrygderetten,
         expectedSaksnummer: String?,
@@ -214,6 +318,7 @@ class BehandlingMapperTest {
         if (expectedKantReference == null) {
             assertThat(json).contains("\"kantReference\":null")
         } else {
+            assertThat(view.kvalitetsvurderingReference).isNull()
             assertThat(json).contains("\"kantReference\":\"$expectedKantReference\"")
         }
     }
@@ -236,51 +341,115 @@ class BehandlingMapperTest {
             falskId = false,
         )
 
-    private fun createAnkeITrygderettenbehandlingFoer2027(trygderettenSaksnummer: String?) =
-        AnkeITrygderettenbehandlingFoer2027(
-            sendtTilTrygderetten = LocalDateTime.of(2026, 1, 1, 0, 0),
-            trygderettenSaksnummer = trygderettenSaksnummer,
-            klager = Klager(id = UUID.randomUUID(), partId = PartId(type = PartIdType.PERSON, value = fnr)),
-            sakenGjelder =
-                SakenGjelder(id = UUID.randomUUID(), partId = PartId(type = PartIdType.PERSON, value = fnr)),
-            prosessfullmektig = null,
-            ytelse = Ytelse.OMS_OMP,
-            type = Type.ANKE_I_TRYGDERETTEN_FOER_2027,
-            kildeReferanse = "test-reference",
-            fagsystem = Fagsystem.AO01,
-            fagsakId = null,
-            sakstype = Sakstype.GENERELL_SAK,
-            arkivsaksnummer = "TEST-123",
-            mottattKlageinstans = LocalDateTime.of(2026, 1, 1, 0, 0),
-            previousSaksbehandlerident = null,
-            gosysOppgaveId = null,
-            gosysOppgaveRequired = false,
-            initiatingSystem = Behandling.InitiatingSystem.KABAL,
-            previousBehandlingId = null,
-        )
+    private fun createAnkeITrygderettenbehandlingFoer2027(
+        trygderettenSaksnummer: String?,
+        kantReference: UUID? = null,
+    ) = AnkeITrygderettenbehandlingFoer2027(
+        sendtTilTrygderetten = LocalDateTime.of(2026, 1, 1, 0, 0),
+        trygderettenSaksnummer = trygderettenSaksnummer,
+        kantReference = kantReference,
+        klager = Klager(id = UUID.randomUUID(), partId = PartId(type = PartIdType.PERSON, value = fnr)),
+        sakenGjelder =
+            SakenGjelder(id = UUID.randomUUID(), partId = PartId(type = PartIdType.PERSON, value = fnr)),
+        prosessfullmektig = null,
+        ytelse = Ytelse.OMS_OMP,
+        type = Type.ANKE_I_TRYGDERETTEN_FOER_2027,
+        kildeReferanse = "test-reference",
+        fagsystem = Fagsystem.AO01,
+        fagsakId = null,
+        sakstype = Sakstype.GENERELL_SAK,
+        arkivsaksnummer = "TEST-123",
+        mottattKlageinstans = LocalDateTime.of(2026, 1, 1, 0, 0),
+        previousSaksbehandlerident = null,
+        gosysOppgaveId = null,
+        gosysOppgaveRequired = false,
+        initiatingSystem = Behandling.InitiatingSystem.KABAL,
+        previousBehandlingId = null,
+    )
 
-    private fun createGjenopptakITrygderettenbehandlingFoer2027(trygderettenSaksnummer: String?) =
-        GjenopptakITrygderettenbehandlingFoer2027(
-            sendtTilTrygderetten = LocalDateTime.of(2026, 1, 1, 0, 0),
-            trygderettenSaksnummer = trygderettenSaksnummer,
-            klager = Klager(id = UUID.randomUUID(), partId = PartId(type = PartIdType.PERSON, value = fnr)),
-            sakenGjelder =
-                SakenGjelder(id = UUID.randomUUID(), partId = PartId(type = PartIdType.PERSON, value = fnr)),
-            prosessfullmektig = null,
-            ytelse = Ytelse.OMS_OMP,
-            type = Type.BEGJAERING_OM_GJENOPPTAK_I_TRYGDERETTEN_FOER_2027,
-            kildeReferanse = "test-reference",
-            fagsystem = Fagsystem.AO01,
-            fagsakId = null,
-            sakstype = Sakstype.GENERELL_SAK,
-            arkivsaksnummer = "TEST-123",
-            mottattKlageinstans = LocalDateTime.of(2026, 1, 1, 0, 0),
-            previousSaksbehandlerident = null,
-            gosysOppgaveId = null,
-            gosysOppgaveRequired = false,
-            initiatingSystem = Behandling.InitiatingSystem.KABAL,
-            previousBehandlingId = null,
-        )
+    private fun createAnkebehandlingFoer2027(
+        kantReference: UUID?,
+        kakaReferenceId: UUID? = null,
+    ) = AnkebehandlingFoer2027(
+        klageBehandlendeEnhet = "4219",
+        kakaKvalitetsvurderingId = kakaReferenceId,
+        kakaKvalitetsvurderingVersion = 2,
+        varsletBehandlingstid = null,
+        forlengetBehandlingstidDraft = null,
+        kantReference = kantReference,
+        previousBehandlingId = null,
+        klager = Klager(id = UUID.randomUUID(), partId = PartId(type = PartIdType.PERSON, value = fnr)),
+        sakenGjelder = SakenGjelder(id = UUID.randomUUID(), partId = PartId(type = PartIdType.PERSON, value = fnr)),
+        prosessfullmektig = null,
+        ytelse = Ytelse.OMS_OMP,
+        type = Type.ANKE_FOER_2027,
+        kildeReferanse = "test-reference",
+        fagsystem = Fagsystem.AO01,
+        fagsakId = "TEST-123",
+        sakstype = Sakstype.GENERELL_SAK,
+        arkivsaksnummer = "TEST-123",
+        mottattKlageinstans = LocalDateTime.of(2026, 1, 1, 0, 0),
+        frist = LocalDate.of(2026, 4, 1),
+        previousSaksbehandlerident = null,
+        gosysOppgaveId = null,
+        gosysOppgaveRequired = false,
+        initiatingSystem = Behandling.InitiatingSystem.KABAL,
+    )
+
+    private fun createGjenopptaksbehandlingFoer2027(
+        kantReference: UUID?,
+        kakaReferenceId: UUID? = null,
+    ) = GjenopptaksbehandlingFoer2027(
+        klageBehandlendeEnhet = "4219",
+        kantReference = kantReference,
+        kakaKvalitetsvurderingId = kakaReferenceId,
+        kakaKvalitetsvurderingVersion = 2,
+        varsletBehandlingstid = null,
+        forlengetBehandlingstidDraft = null,
+        previousBehandlingId = null,
+        klager = Klager(id = UUID.randomUUID(), partId = PartId(type = PartIdType.PERSON, value = fnr)),
+        sakenGjelder = SakenGjelder(id = UUID.randomUUID(), partId = PartId(type = PartIdType.PERSON, value = fnr)),
+        prosessfullmektig = null,
+        ytelse = Ytelse.OMS_OMP,
+        type = Type.BEGJAERING_OM_GJENOPPTAK_FOER_2027,
+        kildeReferanse = "test-reference",
+        fagsystem = Fagsystem.AO01,
+        fagsakId = "TEST-123",
+        sakstype = Sakstype.GENERELL_SAK,
+        arkivsaksnummer = "TEST-123",
+        mottattKlageinstans = LocalDateTime.of(2026, 1, 1, 0, 0),
+        frist = LocalDate.of(2026, 4, 1),
+        previousSaksbehandlerident = null,
+        gosysOppgaveId = null,
+        gosysOppgaveRequired = false,
+        initiatingSystem = Behandling.InitiatingSystem.KABAL,
+    )
+
+    private fun createGjenopptakITrygderettenbehandlingFoer2027(
+        trygderettenSaksnummer: String?,
+        kantReference: UUID? = null,
+    ) = GjenopptakITrygderettenbehandlingFoer2027(
+        sendtTilTrygderetten = LocalDateTime.of(2026, 1, 1, 0, 0),
+        trygderettenSaksnummer = trygderettenSaksnummer,
+        kantReference = kantReference,
+        klager = Klager(id = UUID.randomUUID(), partId = PartId(type = PartIdType.PERSON, value = fnr)),
+        sakenGjelder =
+            SakenGjelder(id = UUID.randomUUID(), partId = PartId(type = PartIdType.PERSON, value = fnr)),
+        prosessfullmektig = null,
+        ytelse = Ytelse.OMS_OMP,
+        type = Type.BEGJAERING_OM_GJENOPPTAK_I_TRYGDERETTEN_FOER_2027,
+        kildeReferanse = "test-reference",
+        fagsystem = Fagsystem.AO01,
+        fagsakId = null,
+        sakstype = Sakstype.GENERELL_SAK,
+        arkivsaksnummer = "TEST-123",
+        mottattKlageinstans = LocalDateTime.of(2026, 1, 1, 0, 0),
+        previousSaksbehandlerident = null,
+        gosysOppgaveId = null,
+        gosysOppgaveRequired = false,
+        initiatingSystem = Behandling.InitiatingSystem.KABAL,
+        previousBehandlingId = null,
+    )
 
     private fun createAnkeITrygderettenbehandlingEtter2027(kantReference: UUID = UUID.randomUUID()) =
         AnkeITrygderettenbehandlingEtter2027(
@@ -309,6 +478,8 @@ class BehandlingMapperTest {
     private fun createAnkebehandlingEtter2027(kantReference: UUID) =
         AnkebehandlingEtter2027(
             kantReference = kantReference,
+            kakaKvalitetsvurderingId = UUID.randomUUID(),
+            kakaKvalitetsvurderingVersion = 3,
             trygderettenSaksnummer = "2027125",
             klageBehandlendeEnhet = "4219",
             previousBehandlingId = null,

@@ -26,6 +26,7 @@ class GjenopptakITrygderettenbehandlingService(
     private val behandlingService: BehandlingService,
     private val applicationEventPublisher: ApplicationEventPublisher,
     private val kantService: KantService,
+    private val kantActivationService: KantActivationService,
     @Value($$"${SYSTEMBRUKER_IDENT}") private val systembrukerIdent: String,
 ) {
     companion object {
@@ -36,9 +37,22 @@ class GjenopptakITrygderettenbehandlingService(
     fun createGjenopptakITrygderettenbehandlingFoer2027(
         input: GjenopptakITrygderettenbehandlingFoer2027Input,
     ): GjenopptakITrygderettenbehandlingFoer2027 {
+        val behandlingId = UUID.randomUUID()
+        val kantReference =
+            if (kantActivationService.isActive()) {
+                kantService
+                    .createSaksdataInKant(
+                        kabalReference = behandlingId,
+                        sakstype = input.type,
+                        ytelse = input.ytelse,
+                    ).id
+            } else {
+                null
+            }
         val gjenopptakITrygderettenbehandling =
             gjenopptakITrygderettenbehandlingFoer2027Repository.save(
                 GjenopptakITrygderettenbehandlingFoer2027(
+                    id = behandlingId,
                     klager = input.klager.copy(),
                     sakenGjelder = input.sakenGjelder?.copy() ?: input.klager.toSakenGjelder(),
                     prosessfullmektig = input.prosessfullmektig,
@@ -68,6 +82,7 @@ class GjenopptakITrygderettenbehandlingService(
                     gosysOppgaveRequired = input.gosysOppgaveRequired,
                     initiatingSystem = Behandling.InitiatingSystem.KABAL,
                     previousBehandlingId = input.previousBehandlingId,
+                    kantReference = kantReference,
                 ),
             )
         logger.debug("Created gjenopptakITrygderettenbehandlingFoer2027 {}", gjenopptakITrygderettenbehandling.id)
@@ -157,7 +172,6 @@ class GjenopptakITrygderettenbehandlingService(
                                 kabalReference = behandlingId,
                                 sakstype = input.type,
                                 ytelse = input.ytelse,
-                                trygderettenSaksnummer = input.trygderettenSaksnummer,
                             ).id,
                 ),
             )

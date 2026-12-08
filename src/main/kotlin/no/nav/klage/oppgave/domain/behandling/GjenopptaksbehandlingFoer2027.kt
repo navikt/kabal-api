@@ -57,6 +57,8 @@ class GjenopptaksbehandlingFoer2027(
     override var forsterketRett: Boolean? = null,
     @Column(name = "klage_behandlende_enhet", nullable = false)
     override val klageBehandlendeEnhet: String,
+    @Column(name = "kant_reference")
+    override var kantReference: UUID? = null,
     @Column(name = "kaka_kvalitetsvurdering_id")
     override var kakaKvalitetsvurderingId: UUID?,
     @Column(name = "kaka_kvalitetsvurdering_version", nullable = false)
@@ -170,7 +172,8 @@ class GjenopptaksbehandlingFoer2027(
     BehandlingWithMottakDokument,
     BehandlingWithKvalitetsvurdering,
     BehandlingWithKlageBehandlendeEnhet,
-    BehandlingWithTrygderettenMetadata {
+    BehandlingWithTrygderettenMetadata,
+    BehandlingWithEventualKantReference {
     override fun toString(): String =
         "GjenopptaksbehandlingFoer2027(id=$id, " +
             "modified=$modified, " +

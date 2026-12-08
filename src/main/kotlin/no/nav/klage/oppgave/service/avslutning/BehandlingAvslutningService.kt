@@ -16,6 +16,7 @@ import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.AnkebehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingEtterTrygderettenOpphevet
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualKantReference
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithKantReference
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingFoer2027
@@ -134,6 +135,28 @@ class BehandlingAvslutningService(
 
                 else -> {
                     kantService.finalizeSaksdata(behandling)
+                }
+            }
+        }
+
+        if (behandling is BehandlingWithEventualKantReference) {
+            if (behandling.kantReference != null) {
+                when {
+                    behandling is AnkeITrygderettenbehandlingFoer2027 &&
+                        behandling.utfall == null &&
+                        behandling.nyAnkebehandlingKA != null -> {
+                        // TODO: Avklar Kant-request ved ny ankebehandling uten utfall.
+                    }
+
+                    behandling is GjenopptakITrygderettenbehandlingFoer2027 &&
+                        behandling.utfall == null &&
+                        behandling.nyGjenopptaksbehandlingKA != null -> {
+                        // TODO: Avklar Kant-request ved ny gjenopptaksbehandling uten utfall.
+                    }
+
+                    else -> {
+                        kantService.finalizeSaksdata(behandling)
+                    }
                 }
             }
         }

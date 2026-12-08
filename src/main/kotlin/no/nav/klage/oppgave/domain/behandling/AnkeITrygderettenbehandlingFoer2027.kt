@@ -55,6 +55,8 @@ class AnkeITrygderettenbehandlingFoer2027(
     override var nyBehandlingEtterTROpphevet: LocalDateTime? = null,
     @Column(name = "trygderetten_saksnummer")
     override var trygderettenSaksnummer: String? = null,
+    @Column(name = "kant_reference")
+    override var kantReference: UUID? = null,
     // Common properties
     id: UUID = UUID.randomUUID(),
     previousBehandlingId: UUID?,
@@ -150,7 +152,8 @@ class AnkeITrygderettenbehandlingFoer2027(
     AnkeITrygderettenbehandling,
     BehandlingITrygderetten,
     BehandlingWithTrygderettenMetadata,
-    BehandlingWithEventualTrygderettenSaksnummer {
+    BehandlingWithEventualTrygderettenSaksnummer,
+    BehandlingWithEventualKantReference {
     override fun toString(): String =
         "AnkeITrygderettenbehandlingFoer2027(id=$id, " +
             "modified=$modified, " +

@@ -189,5 +189,6 @@ class CleanupAfterBehandlingEventListener(
             behandling.kakaKvalitetsvurderingId = null
             behandlingRepository.save(behandling)
         }
+        // TODO: Figure out what to do with Kant cases
     }
 }

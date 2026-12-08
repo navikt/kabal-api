@@ -31,6 +31,7 @@ class GjenopptaksbehandlingService(
     private val applicationEventPublisher: ApplicationEventPublisher,
     private val kakaApiGateway: KakaApiGateway,
     private val kantService: KantService,
+    private val kantActivationService: KantActivationService,
     @Value($$"${SYSTEMBRUKER_IDENT}") private val systembrukerIdent: String,
     private val kakaVersionUtil: KakaVersionUtil,
 ) {
@@ -41,9 +42,22 @@ class GjenopptaksbehandlingService(
 
     fun createGjenopptaksbehandlingFoer2027FromMottak(mottak: Mottak): GjenopptaksbehandlingFoer2027 {
         val kvalitetsvurderingVersion = kakaVersionUtil.getKakaVersion()
+        val behandlingId = UUID.randomUUID()
+        val kantReference =
+            if (kantActivationService.isActive()) {
+                kantService
+                    .createSaksdataInKant(
+                        kabalReference = behandlingId,
+                        sakstype = mottak.type,
+                        ytelse = mottak.ytelse,
+                    ).id
+            } else {
+                null
+            }
         val gjenopptaksbehandling =
             gjenopptaksbehandlingFoer2027Repository.save(
                 GjenopptaksbehandlingFoer2027(
+                    id = behandlingId,
                     klager = mottak.klager.copy(),
                     sakenGjelder = mottak.sakenGjelder?.copy() ?: mottak.klager.toSakenGjelder(),
                     prosessfullmektig = mottak.prosessfullmektig,
@@ -86,6 +100,7 @@ class GjenopptaksbehandlingService(
                                 mottak.forrigeBehandlingId,
                             )
                         },
+                    kantReference = kantReference,
                 ),
             )
 
@@ -199,7 +214,6 @@ class GjenopptaksbehandlingService(
                                 kabalReference = behandlingId,
                                 sakstype = mottak.type,
                                 ytelse = mottak.ytelse,
-                                trygderettenSaksnummer = trygderettenSaksnummer,
                             ).id,
                 ),
             )
@@ -256,10 +270,23 @@ class GjenopptaksbehandlingService(
         gjenopptakITrygderettenbehandlingFoer2027: GjenopptakITrygderettenbehandlingFoer2027,
     ): GjenopptaksbehandlingFoer2027 {
         val kvalitetsvurderingVersion = kakaVersionUtil.getKakaVersion()
+        val behandlingId = UUID.randomUUID()
+        val kantReference =
+            if (kantActivationService.isActive()) {
+                kantService
+                    .createSaksdataInKant(
+                        kabalReference = behandlingId,
+                        sakstype = Type.BEGJAERING_OM_GJENOPPTAK_FOER_2027,
+                        ytelse = gjenopptakITrygderettenbehandlingFoer2027.ytelse,
+                    ).id
+            } else {
+                null
+            }
 
         val gjenopptaksbehandling =
             gjenopptaksbehandlingFoer2027Repository.save(
                 GjenopptaksbehandlingFoer2027(
+                    id = behandlingId,
                     klager = gjenopptakITrygderettenbehandlingFoer2027.klager.copy(),
                     sakenGjelder = gjenopptakITrygderettenbehandlingFoer2027.sakenGjelder.copy(),
                     prosessfullmektig = gjenopptakITrygderettenbehandlingFoer2027.prosessfullmektig,
@@ -293,6 +320,7 @@ class GjenopptaksbehandlingService(
                     gosysOppgaveRequired = gjenopptakITrygderettenbehandlingFoer2027.gosysOppgaveRequired,
                     initiatingSystem = Behandling.InitiatingSystem.KABAL,
                     previousBehandlingId = gjenopptakITrygderettenbehandlingFoer2027.id,
+                    kantReference = kantReference,
                 ),
             )
 
@@ -376,7 +404,6 @@ class GjenopptaksbehandlingService(
                                 kabalReference = behandlingId,
                                 sakstype = Type.BEGJAERING_OM_GJENOPPTAK_ETTER_2027,
                                 ytelse = gjenopptakITrygderettenbehandlingEtter2027.ytelse,
-                                trygderettenSaksnummer = gjenopptakITrygderettenbehandlingEtter2027.trygderettenSaksnummer,
                             ).id,
                 ),
             )

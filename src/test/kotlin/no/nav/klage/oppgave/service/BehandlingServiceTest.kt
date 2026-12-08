@@ -33,6 +33,7 @@ import no.nav.klage.oppgave.db.PostgresIntegrationTestBase
 import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingRole.KABAL_SAKSBEHANDLING
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithKantReference
 import no.nav.klage.oppgave.domain.behandling.Klagebehandling
 import no.nav.klage.oppgave.domain.behandling.embedded.Ferdigstilling
 import no.nav.klage.oppgave.domain.behandling.embedded.Klager
@@ -134,6 +135,7 @@ class BehandlingServiceTest : PostgresIntegrationTestBase() {
                 applicationEventPublisher = applicationEventPublisher,
                 kakaApiGateway = kakaApiGateway,
                 kantService = kantService,
+                kantActivationService = mockk(relaxed = true),
                 dokumentService = dokumentService,
                 dokumentUnderArbeidRepository = dokumentUnderArbeidRepository,
                 kabalInnstillingerService = kabalInnstillingerService,
@@ -170,7 +172,7 @@ class BehandlingServiceTest : PostgresIntegrationTestBase() {
                 flowState = FlowState.SENT,
             )
         every { kakaApiGateway.getValidationErrors(any()) } returns emptyList()
-        every { kantService.getValidationErrors(any()) } returns emptyList()
+        every { kantService.getValidationErrors(any<BehandlingWithKantReference>()) } returns emptyList()
         every { dokumentUnderArbeidRepository.findByBehandlingIdAndMarkertFerdigIsNull(any()) } returns emptySortedSet()
         every { saksbehandlerService.isKROL(any()) } returns false
         every { saksbehandlerService.getNameForIdentDefaultIfNull(any()) } returns "Navn Navnesen"
@@ -849,6 +851,8 @@ class BehandlingServiceTest : PostgresIntegrationTestBase() {
         val behandling =
             AnkebehandlingEtter2027(
                 kantReference = UUID.randomUUID(),
+                kakaKvalitetsvurderingId = UUID.randomUUID(),
+                kakaKvalitetsvurderingVersion = 3,
                 paaanketVedtaksdato = null,
                 trygderettenSaksnummer = "TR-123",
                 klageBehandlendeEnhet = "enhet",

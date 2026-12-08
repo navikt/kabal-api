@@ -34,6 +34,7 @@ class AnkebehandlingService(
     @Value($$"${SYSTEMBRUKER_IDENT}") private val systembrukerIdent: String,
     private val kakaVersionUtil: KakaVersionUtil,
     private val kantService: KantService,
+    private val kantActivationService: KantActivationService,
 ) {
     companion object {
         @Suppress("JAVA_CLASS_ON_COMPANION")
@@ -42,10 +43,23 @@ class AnkebehandlingService(
 
     fun createAnkebehandlingFromMottak(mottak: Mottak): AnkebehandlingFoer2027 {
         val kvalitetsvurderingVersion = kakaVersionUtil.getKakaVersion()
+        val behandlingId = UUID.randomUUID()
+        val kantReference =
+            if (kantActivationService.isActive()) {
+                kantService
+                    .createSaksdataInKant(
+                        kabalReference = behandlingId,
+                        sakstype = mottak.type,
+                        ytelse = mottak.ytelse,
+                    ).id
+            } else {
+                null
+            }
 
         val ankebehandling =
             ankebehandlingFoer2027Repository.save(
                 AnkebehandlingFoer2027(
+                    id = behandlingId,
                     klager = mottak.klager.copy(),
                     sakenGjelder = mottak.sakenGjelder?.copy() ?: mottak.klager.toSakenGjelder(),
                     prosessfullmektig = mottak.prosessfullmektig,
@@ -81,6 +95,7 @@ class AnkebehandlingService(
                     gosysOppgaveRequired = mottak.gosysOppgaveRequired,
                     initiatingSystem = Behandling.InitiatingSystem.valueOf(mottak.sentFrom.name),
                     previousBehandlingId = mottak.forrigeBehandlingId,
+                    kantReference = kantReference,
                 ),
             )
 
@@ -138,13 +153,16 @@ class AnkebehandlingService(
      * carry the saksnummer Trygderetten gave the case.
      */
     fun createAnkebehandlingEtter2027FromMottak(mottak: Mottak): AnkebehandlingEtter2027 {
-        val kvalitetsvurderingVersion = kakaVersionUtil.getKakaVersion()
-
         // Validated when the mottak is created, so this only guards against future callers.
         val trygderettenSaksnummer =
             mottak.trygderettenSaksnummer
                 ?: error("Mottak with kildereferanse ${mottak.kildeReferanse} for anke etter 2027 is missing saksnummer fra Trygderetten.")
         val behandlingId = UUID.randomUUID()
+        val kvalitetsvurderingVersion = kakaVersionUtil.getKakaVersion()
+        val kvalitetsvurderingId =
+            kakaApiGateway
+                .createKvalitetsvurdering(kvalitetsvurderingVersion = kvalitetsvurderingVersion)
+                .kvalitetsvurderingId
 
         val ankebehandling =
             ankebehandlingEtter2027Repository.save(
@@ -168,6 +186,8 @@ class AnkebehandlingService(
                         dokumentService.createSaksdokumenterFromJournalpostIdList(
                             mottak.mottakDokument.map { it.journalpostId },
                         ),
+                    kakaKvalitetsvurderingId = kvalitetsvurderingId,
+                    kakaKvalitetsvurderingVersion = kvalitetsvurderingVersion,
                     hjemler = mottak.hjemler,
                     klageBehandlendeEnhet = mottak.forrigeBehandlendeEnhet,
                     paaanketVedtaksdato = behandlingService.resolvePaaanketVedtaksdatoFromPreviousBehandling(mottak.forrigeBehandlingId),
@@ -184,7 +204,6 @@ class AnkebehandlingService(
                                 kabalReference = behandlingId,
                                 sakstype = mottak.type,
                                 ytelse = mottak.ytelse,
-                                trygderettenSaksnummer = trygderettenSaksnummer,
                             ).id,
                 ),
             )
@@ -240,9 +259,22 @@ class AnkebehandlingService(
     fun createAnkebehandlingFoer2027FromAnkeITrygderettenbehandlingFoer2027(
         ankeITrygderettenbehandlingFoer2027: AnkeITrygderettenbehandlingFoer2027,
     ): AnkebehandlingFoer2027 {
+        val behandlingId = UUID.randomUUID()
+        val kantReference =
+            if (kantActivationService.isActive()) {
+                kantService
+                    .createSaksdataInKant(
+                        kabalReference = behandlingId,
+                        sakstype = Type.ANKE_FOER_2027,
+                        ytelse = ankeITrygderettenbehandlingFoer2027.ytelse,
+                    ).id
+            } else {
+                null
+            }
         val ankebehandling =
             ankebehandlingFoer2027Repository.save(
                 AnkebehandlingFoer2027(
+                    id = behandlingId,
                     previousBehandlingId = ankeITrygderettenbehandlingFoer2027.id,
                     klager = ankeITrygderettenbehandlingFoer2027.klager.copy(),
                     sakenGjelder = ankeITrygderettenbehandlingFoer2027.sakenGjelder.copy(),
@@ -271,6 +303,7 @@ class AnkebehandlingService(
                     forlengetBehandlingstidDraft = null,
                     gosysOppgaveRequired = ankeITrygderettenbehandlingFoer2027.gosysOppgaveRequired,
                     initiatingSystem = Behandling.InitiatingSystem.KABAL,
+                    kantReference = kantReference,
                 ),
             )
         logger.debug(
@@ -309,6 +342,11 @@ class AnkebehandlingService(
         ankeITrygderettenbehandlingEtter2027: AnkeITrygderettenbehandlingEtter2027,
     ): AnkebehandlingEtter2027 {
         val behandlingId = UUID.randomUUID()
+        val kvalitetsvurderingVersion = kakaVersionUtil.getKakaVersion()
+        val kvalitetsvurderingId =
+            kakaApiGateway
+                .createKvalitetsvurdering(kvalitetsvurderingVersion = kvalitetsvurderingVersion)
+                .kvalitetsvurderingId
 
         val ankebehandling =
             ankebehandlingEtter2027Repository.save(
@@ -329,6 +367,8 @@ class AnkebehandlingService(
                     mottattKlageinstans = ankeITrygderettenbehandlingEtter2027.mottattKlageinstans,
                     tildeling = ankeITrygderettenbehandlingEtter2027.tildeling,
                     frist = LocalDate.now() + Period.ofWeeks(0),
+                    kakaKvalitetsvurderingId = kvalitetsvurderingId,
+                    kakaKvalitetsvurderingVersion = kvalitetsvurderingVersion,
                     hjemler = ankeITrygderettenbehandlingEtter2027.hjemler,
                     klageBehandlendeEnhet = ankeITrygderettenbehandlingEtter2027.tildeling?.enhet!!,
                     paaanketVedtaksdato = ankeITrygderettenbehandlingEtter2027.paaanketVedtaksdato,
@@ -345,7 +385,6 @@ class AnkebehandlingService(
                                 kabalReference = behandlingId,
                                 sakstype = Type.ANKE_ETTER_2027,
                                 ytelse = ankeITrygderettenbehandlingEtter2027.ytelse,
-                                trygderettenSaksnummer = ankeITrygderettenbehandlingEtter2027.trygderettenSaksnummer,
                             ).id,
                 ),
             )
