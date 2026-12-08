@@ -30,6 +30,7 @@ object BehandlingWithVarsletBehandlingstidSetters {
             )
         }
         this.varsletBehandlingstid = varsletBehandlingstid
+        (this as Behandling).modified = tidspunkt
 
         recordVarsletBehandlingstidHistory(
             tidspunkt = tidspunkt,
