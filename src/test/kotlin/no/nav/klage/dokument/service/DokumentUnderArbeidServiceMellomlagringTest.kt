@@ -76,6 +76,7 @@ class DokumentUnderArbeidServiceMellomlagringTest {
                 activeSpringProfile = "dev",
                 documentPolicyService = mockk(),
                 transactionTemplate = TransactionTemplate(transactionManager),
+                klageUnleashProxyClient = mockk(),
             )
 
         every { dokumentUnderArbeidRepository.findById(dokumentId) } returns Optional.of(smartdokument(mellomlagerId = OLD_ID))

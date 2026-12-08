@@ -126,6 +126,7 @@ class DokumentUnderArbeidServiceWithJPATest : PostgresIntegrationTestBase() {
                 activeSpringProfile = "dev",
                 documentPolicyService = mockk(),
                 transactionTemplate = mockk(),
+                klageUnleashProxyClient = mockk(),
             )
 
         val behandlingId = UUID.randomUUID()
