@@ -35,7 +35,7 @@ DOKARKIV_BASE_URL: https://dokarkiv-q2.dev-fss-pub.nais.io/rest/journalpostapi/v
 
 KAKA_VERSION_2_DATE: 2022-12-20
 KAKA_VERSION_3_DATE: 2025-11-11
-KANT_LEGACY_ACTIVATION: "2026-12-09T11:00:00+01:00[Europe/Oslo]"
+KANT_LEGACY_ACTIVATION: "2026-12-08T13:30:00+01:00[Europe/Oslo]"
 
 ARBEID_OG_INNTEKT_URL: https://arbeid-og-inntekt-q2.dev-fss-pub.nais.io/
 
