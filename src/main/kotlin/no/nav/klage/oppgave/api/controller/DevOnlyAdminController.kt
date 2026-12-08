@@ -68,7 +68,7 @@ class DevOnlyAdminController(
         }
     }
 
-    @PostMapping("/behandlinger/anke-etter-2027/kaka-references/backfill")
+    @GetMapping("/behandlinger/anke-etter-2027/kaka-references/backfill")
     @ResponseStatus(HttpStatus.OK)
     fun backfillAnkeEtter2027KakaReferences(): Int = adminService.backfillAnkeEtter2027KakaReferences()
 
