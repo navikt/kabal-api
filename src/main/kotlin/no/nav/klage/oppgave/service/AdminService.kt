@@ -1196,7 +1196,7 @@ class AdminService(
     fun backfillKantStuff() {
         val candidates =
             transactionTemplate.execute {
-                ankebehandlingFoer2027Repository.findByKantReferenceIsNotNull()
+                ankebehandlingFoer2027Repository.findByKantReferenceIsNotNullAndFerdigstillingIsNotNullAndFeilregistreringIsNotNull()
             }
 
         candidates.forEach { behandling ->
