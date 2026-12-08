@@ -9,7 +9,7 @@ import java.time.ZonedDateTime
 class KantActivationService(
     @Value("\${KANT_LEGACY_ACTIVATION:}") activation: String,
 ) {
-    private val activationInstant = activation.takeIf { it.isNotBlank() }?.let { ZonedDateTime.parse(it).toInstant() }
+    internal val activationInstant = activation.takeIf { it.isNotBlank() }?.let { ZonedDateTime.parse(it).toInstant() }
 
     fun isActive(now: Instant = Instant.now()): Boolean = activationInstant?.let { !now.isBefore(it) } ?: false
 }

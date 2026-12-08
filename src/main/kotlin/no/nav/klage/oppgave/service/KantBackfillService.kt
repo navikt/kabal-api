@@ -5,7 +5,6 @@ import no.nav.klage.oppgave.config.SchedulerHealthGate
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualKantReference
 import no.nav.klage.oppgave.repositories.BehandlingRepository
 import no.nav.klage.oppgave.util.getLogger
-import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.TransactionDefinition
@@ -31,7 +30,6 @@ class KantBackfillService(
             propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW
         }
 
-    @Scheduled(cron = "0 * * * * *")
     @SchedulerLock(name = "backfillKantReferences", lockAtMostFor = "PT30M")
     fun backfillKantReferences() {
         runBackfill()
