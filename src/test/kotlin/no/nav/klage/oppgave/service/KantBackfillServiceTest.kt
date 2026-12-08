@@ -109,7 +109,6 @@ class KantBackfillServiceTest {
                     kabalReference = case.id,
                     sakstype = case.type,
                     ytelse = case.ytelse,
-                    trygderettenSaksnummer = case.trygderettenSaksnummer,
                 )
             }
         }
@@ -147,7 +146,6 @@ class KantBackfillServiceTest {
                     kabalReference = case.id,
                     sakstype = case.type,
                     ytelse = case.ytelse,
-                    trygderettenSaksnummer = case.trygderettenSaksnummer,
                 )
             } returns
                 KantSaksdata(
@@ -167,7 +165,6 @@ class KantBackfillServiceTest {
                     kabalReference = case.id,
                     sakstype = case.type,
                     ytelse = case.ytelse,
-                    trygderettenSaksnummer = case.trygderettenSaksnummer,
                 )
             }
             verify { case.kantReference.kantReference = kantId }
@@ -189,7 +186,6 @@ class KantBackfillServiceTest {
                 kabalReference = case.id,
                 sakstype = case.type,
                 ytelse = case.ytelse,
-                trygderettenSaksnummer = null,
             )
         } returns
             KantSaksdata(
@@ -207,7 +203,6 @@ class KantBackfillServiceTest {
                 kabalReference = case.id,
                 sakstype = case.type,
                 ytelse = case.ytelse,
-                trygderettenSaksnummer = null,
             )
         }
         verify(exactly = 1) { repository.save(case.behandling) }
@@ -230,7 +225,6 @@ class KantBackfillServiceTest {
                     kabalReference = case.id,
                     sakstype = case.type,
                     ytelse = case.ytelse,
-                    trygderettenSaksnummer = case.trygderettenSaksnummer,
                 )
             } answers {
                 if (case.id == failed.id) {

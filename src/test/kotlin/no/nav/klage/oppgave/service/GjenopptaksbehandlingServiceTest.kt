@@ -83,7 +83,6 @@ class GjenopptaksbehandlingServiceTest {
                 kabalReference = any(),
                 sakstype = any(),
                 ytelse = any(),
-                trygderettenSaksnummer = any(),
             )
         }
         verify(exactly = 0) { behandlingService.resolvePaaanketVedtaksdatoFromPreviousBehandling(any()) }
@@ -100,7 +99,6 @@ class GjenopptaksbehandlingServiceTest {
                 kabalReference = any(),
                 sakstype = Type.BEGJAERING_OM_GJENOPPTAK_FOER_2027,
                 ytelse = Ytelse.OMS_OMP,
-                trygderettenSaksnummer = null,
             )
         } answers {
             KantSaksdata(
@@ -123,7 +121,6 @@ class GjenopptaksbehandlingServiceTest {
                 kabalReference = savedEntity.id,
                 sakstype = Type.BEGJAERING_OM_GJENOPPTAK_FOER_2027,
                 ytelse = Ytelse.OMS_OMP,
-                trygderettenSaksnummer = null,
             )
         }
         assertThat(result.kantReference).isEqualTo(kantId)
@@ -210,7 +207,6 @@ class GjenopptaksbehandlingServiceTest {
                 kabalReference = any(),
                 sakstype = Type.BEGJAERING_OM_GJENOPPTAK_FOER_2027,
                 ytelse = Ytelse.OMS_OMP,
-                trygderettenSaksnummer = null,
             )
         } answers {
             KantSaksdata(
@@ -234,7 +230,6 @@ class GjenopptaksbehandlingServiceTest {
                 kabalReference = savedEntity.id,
                 sakstype = Type.BEGJAERING_OM_GJENOPPTAK_FOER_2027,
                 ytelse = source.ytelse,
-                trygderettenSaksnummer = null,
             )
         }
         assertThat(result.kantReference).isEqualTo(kantId)
@@ -254,7 +249,6 @@ class GjenopptaksbehandlingServiceTest {
                 kabalReference = any(),
                 sakstype = targetType,
                 ytelse = Ytelse.OMS_OMP,
-                trygderettenSaksnummer = trygderettenSaksnummer,
             )
         } answers {
             KantSaksdata(
@@ -284,7 +278,6 @@ class GjenopptaksbehandlingServiceTest {
                 kabalReference = savedEntity.id,
                 sakstype = targetType,
                 ytelse = Ytelse.OMS_OMP,
-                trygderettenSaksnummer = trygderettenSaksnummer,
             )
         }
         assertThat(result.kantReference).isEqualTo(kantId)
@@ -299,7 +292,6 @@ class GjenopptaksbehandlingServiceTest {
                 kabalReference = any(),
                 sakstype = any(),
                 ytelse = any(),
-                trygderettenSaksnummer = any(),
             )
         } throws kantException
 

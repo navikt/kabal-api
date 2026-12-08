@@ -3,7 +3,6 @@ package no.nav.klage.oppgave.service
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock
 import no.nav.klage.oppgave.config.SchedulerHealthGate
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualKantReference
-import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderettenSaksnummer
 import no.nav.klage.oppgave.repositories.BehandlingRepository
 import no.nav.klage.oppgave.util.getLogger
 import org.springframework.scheduling.annotation.Scheduled
@@ -68,9 +67,6 @@ class KantBackfillService(
                                 kabalReference = behandling.id,
                                 sakstype = behandling.type,
                                 ytelse = behandling.ytelse,
-                                trygderettenSaksnummer =
-                                    (behandling as? BehandlingWithEventualTrygderettenSaksnummer)
-                                        ?.trygderettenSaksnummer,
                             )
                         eventualKantReference.kantReference = kantSaksdata.id
                         behandlingRepository.save(behandling)

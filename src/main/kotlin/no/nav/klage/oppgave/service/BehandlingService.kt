@@ -62,7 +62,6 @@ import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderetten
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithKantReference
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithKvalitetsvurdering
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenMetadata
-import no.nav.klage.oppgave.domain.behandling.BehandlingWithTrygderettenSaksnummer
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithVarsletBehandlingstid
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingFoer2027
@@ -1077,7 +1076,6 @@ class BehandlingService(
                         kabalReference = behandling.id,
                         sakstype = behandling.type,
                         ytelse = behandling.ytelse,
-                        trygderettenSaksnummer = (behandling as BehandlingWithTrygderettenSaksnummer).trygderettenSaksnummer,
                     )
                 behandling.kantReference = newSaksdata.id
             }
@@ -1089,12 +1087,6 @@ class BehandlingService(
                         kabalReference = behandling.id,
                         sakstype = behandling.type,
                         ytelse = behandling.ytelse,
-                        trygderettenSaksnummer =
-                            if (behandling is BehandlingWithTrygderettenSaksnummer) {
-                                behandling.trygderettenSaksnummer
-                            } else {
-                                null
-                            },
                     )
                 behandling.kantReference = newSaksdata.id
             }
@@ -1316,7 +1308,6 @@ class BehandlingService(
                     kabalReference = behandling.id,
                     sakstype = behandling.type,
                     ytelse = behandling.ytelse,
-                    trygderettenSaksnummer = (behandling as BehandlingWithTrygderettenSaksnummer).trygderettenSaksnummer,
                 )
             behandling.kantReference = newSaksdata.id
         }
@@ -1329,12 +1320,6 @@ class BehandlingService(
                     kabalReference = behandling.id,
                     sakstype = behandling.type,
                     ytelse = behandling.ytelse,
-                    trygderettenSaksnummer =
-                        if (behandling is BehandlingWithTrygderettenSaksnummer) {
-                            behandling.trygderettenSaksnummer
-                        } else {
-                            null
-                        },
                 )
             behandling.kantReference = newSaksdata.id
         }

@@ -50,7 +50,6 @@ class GjenopptaksbehandlingService(
                         kabalReference = behandlingId,
                         sakstype = mottak.type,
                         ytelse = mottak.ytelse,
-                        trygderettenSaksnummer = null,
                     ).id
             } else {
                 null
@@ -215,7 +214,6 @@ class GjenopptaksbehandlingService(
                                 kabalReference = behandlingId,
                                 sakstype = mottak.type,
                                 ytelse = mottak.ytelse,
-                                trygderettenSaksnummer = trygderettenSaksnummer,
                             ).id,
                 ),
             )
@@ -280,7 +278,6 @@ class GjenopptaksbehandlingService(
                         kabalReference = behandlingId,
                         sakstype = Type.BEGJAERING_OM_GJENOPPTAK_FOER_2027,
                         ytelse = gjenopptakITrygderettenbehandlingFoer2027.ytelse,
-                        trygderettenSaksnummer = null,
                     ).id
             } else {
                 null
@@ -407,7 +404,6 @@ class GjenopptaksbehandlingService(
                                 kabalReference = behandlingId,
                                 sakstype = Type.BEGJAERING_OM_GJENOPPTAK_ETTER_2027,
                                 ytelse = gjenopptakITrygderettenbehandlingEtter2027.ytelse,
-                                trygderettenSaksnummer = gjenopptakITrygderettenbehandlingEtter2027.trygderettenSaksnummer,
                             ).id,
                 ),
             )

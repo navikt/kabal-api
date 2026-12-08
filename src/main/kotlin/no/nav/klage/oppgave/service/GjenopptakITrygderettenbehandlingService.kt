@@ -45,7 +45,6 @@ class GjenopptakITrygderettenbehandlingService(
                         kabalReference = behandlingId,
                         sakstype = input.type,
                         ytelse = input.ytelse,
-                        trygderettenSaksnummer = null,
                     ).id
             } else {
                 null
@@ -173,7 +172,6 @@ class GjenopptakITrygderettenbehandlingService(
                                 kabalReference = behandlingId,
                                 sakstype = input.type,
                                 ytelse = input.ytelse,
-                                trygderettenSaksnummer = input.trygderettenSaksnummer,
                             ).id,
                 ),
             )

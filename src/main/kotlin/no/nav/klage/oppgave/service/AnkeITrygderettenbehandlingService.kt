@@ -70,7 +70,6 @@ class AnkeITrygderettenbehandlingService(
                         kabalReference = behandlingId,
                         sakstype = input.type,
                         ytelse = input.ytelse,
-                        trygderettenSaksnummer = null,
                     ).id
             } else {
                 null
@@ -198,7 +197,6 @@ class AnkeITrygderettenbehandlingService(
                                 kabalReference = behandlingId,
                                 sakstype = input.type,
                                 ytelse = input.ytelse,
-                                trygderettenSaksnummer = input.trygderettenSaksnummer,
                             ).id,
                 ),
             )

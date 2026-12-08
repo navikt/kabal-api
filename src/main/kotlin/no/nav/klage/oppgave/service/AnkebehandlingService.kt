@@ -51,7 +51,6 @@ class AnkebehandlingService(
                         kabalReference = behandlingId,
                         sakstype = mottak.type,
                         ytelse = mottak.ytelse,
-                        trygderettenSaksnummer = null,
                     ).id
             } else {
                 null
@@ -205,7 +204,6 @@ class AnkebehandlingService(
                                 kabalReference = behandlingId,
                                 sakstype = mottak.type,
                                 ytelse = mottak.ytelse,
-                                trygderettenSaksnummer = trygderettenSaksnummer,
                             ).id,
                 ),
             )
@@ -269,7 +267,6 @@ class AnkebehandlingService(
                         kabalReference = behandlingId,
                         sakstype = Type.ANKE_FOER_2027,
                         ytelse = ankeITrygderettenbehandlingFoer2027.ytelse,
-                        trygderettenSaksnummer = null,
                     ).id
             } else {
                 null
@@ -388,7 +385,6 @@ class AnkebehandlingService(
                                 kabalReference = behandlingId,
                                 sakstype = Type.ANKE_ETTER_2027,
                                 ytelse = ankeITrygderettenbehandlingEtter2027.ytelse,
-                                trygderettenSaksnummer = ankeITrygderettenbehandlingEtter2027.trygderettenSaksnummer,
                             ).id,
                 ),
             )

@@ -36,7 +36,6 @@ class KantService(
         kabalReference: UUID,
         sakstype: Type,
         ytelse: Ytelse,
-        trygderettenSaksnummer: String?,
     ): KantSaksdata {
         val response =
             kantApiClient.createSaksdata(
@@ -44,7 +43,6 @@ class KantService(
                     kabalReference = kabalReference,
                     sakstype = sakstype,
                     ytelse = ytelse,
-                    trygderettenSaksnummer = trygderettenSaksnummer,
                 ),
             )
         return response
