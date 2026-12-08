@@ -11,12 +11,14 @@ import java.util.UUID
 interface AnkebehandlingFoer2027Repository : JpaRepository<AnkebehandlingFoer2027, UUID> {
     fun findByKakaKvalitetsvurderingVersionIs(version: Int): List<AnkebehandlingFoer2027>
 
+    fun findByKantReferenceIsNotNull(): List<AnkebehandlingFoer2027>
+
     @Query(
         """
-        FROM AnkebehandlingFoer2027 
-        WHERE sakenGjelder.partId.value = :sakenGjelder 
-        AND ferdigstilling.avsluttet IS NOT NULL 
-        AND feilregistrering IS NULL 
+        FROM AnkebehandlingFoer2027
+        WHERE sakenGjelder.partId.value = :sakenGjelder
+        AND ferdigstilling.avsluttet IS NOT NULL
+        AND feilregistrering IS NULL
         AND kildeReferanse = :kildeReferanse
         AND ferdigstilling.avsluttetAvSaksbehandler < :dateLimit
         ORDER BY ferdigstilling.avsluttetAvSaksbehandler DESC
