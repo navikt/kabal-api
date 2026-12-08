@@ -67,6 +67,7 @@ class KantBackfillService(
                             )
                         eventualKantReference.kantReference = kantSaksdata.id
                         behandlingRepository.save(behandling)
+                        kantService.updateSaksdata(behandling)
                         true
                     }
 

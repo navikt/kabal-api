@@ -212,6 +212,7 @@ class KantBackfillServiceTest {
         val last = mockBehandling(type = Type.BEGJAERING_OM_GJENOPPTAK_FOER_2027)
         val cases = listOf(first, failed, last)
         every { repository.findKantBackfillCandidates(any()) } returns cases.map { it.behandling }
+        every { kantService.updateSaksdata(any<BehandlingWithEventualKantReference>()) } returns Unit
         cases.forEach { case ->
             every { repository.save(case.behandling) } returns case.behandling
             every {

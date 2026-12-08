@@ -1718,6 +1718,19 @@ class BehandlingService(
                 nyVerdi = trygderettenSaksnummer,
                 saksbehandlerident = utfoerendeSaksbehandlerIdent,
             )
+
+        if (behandling is BehandlingWithKantReference) {
+            kantService.updateSaksdata(
+                behandling = behandling,
+            )
+        }
+
+        if (behandling is BehandlingWithEventualKantReference) {
+            kantService.updateSaksdata(
+                behandling = behandling,
+            )
+        }
+
         if (event != null) {
             applicationEventPublisher.publishEvent(event)
         }
@@ -3128,6 +3141,18 @@ class BehandlingService(
         val event =
             behandling.setRegistreringshjemler(nyVerdi = registreringshjemler, saksbehandlerident = utfoerendeSaksbehandlerIdent)
         applicationEventPublisher.publishEvent(event)
+
+        if (behandling is BehandlingWithKantReference) {
+            kantService.updateSaksdata(
+                behandling = behandling,
+            )
+        }
+
+        if (behandling is BehandlingWithEventualKantReference) {
+            kantService.updateSaksdata(
+                behandling = behandling,
+            )
+        }
 
         publishInternalEvent(
             data =
