@@ -38,18 +38,17 @@ class KantBackfillService(
     internal fun runBackfill(now: Instant = Instant.now()) {
         if (!kantActivationService.isActive(now) || !schedulerHealthGate.isReady()) return
 
-        val candidateIds = behandlingRepository.findKantBackfillCandidateIds(BATCH_SIZE)
-        if (candidateIds.isEmpty()) return
+        val candidates = behandlingRepository.findKantBackfillCandidates(BATCH_SIZE)
+        if (candidates.isEmpty()) return
 
         var succeeded = 0
         var failed = 0
         var skipped = 0
 
-        candidateIds.forEach { id ->
+        candidates.forEach { behandling ->
             try {
                 val processed =
                     caseTransactionTemplate.execute {
-                        val behandling = behandlingRepository.findByIdEager(id)
                         val eventualKantReference = behandling as? BehandlingWithEventualKantReference
                         if (
                             eventualKantReference == null ||
@@ -71,14 +70,18 @@ class KantBackfillService(
                         true
                     }
 
-                if (processed == true) {
+                if (processed) {
                     succeeded++
                 } else {
                     skipped++
                 }
             } catch (exception: Exception) {
                 failed++
-                logger.warn("Kant backfill failed for behandling {} ({})", id, exception.javaClass.simpleName)
+                logger.warn(
+                    "Kant backfill failed for behandling {} ({})",
+                    behandling.id,
+                    exception.javaClass.simpleName,
+                )
             }
         }
 

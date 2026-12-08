@@ -7,7 +7,7 @@ import java.time.ZonedDateTime
 
 @Service
 class KantActivationService(
-    @Value("\${KANT_LEGACY_ACTIVATION:}") activation: String,
+    @Value($$"${KANT_LEGACY_ACTIVATION:}") activation: String,
 ) {
     internal val activationInstant = activation.takeIf { it.isNotBlank() }?.let { ZonedDateTime.parse(it).toInstant() }
 

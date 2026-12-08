@@ -57,7 +57,7 @@ class KantBackfillServiceTest {
 
         inactiveService.runBackfill(ACTIVE_NOW)
 
-        verify(exactly = 0) { repository.findKantBackfillCandidateIds(any()) }
+        verify(exactly = 0) { repository.findKantBackfillCandidates(any()) }
     }
 
     @Test
@@ -74,7 +74,7 @@ class KantBackfillServiceTest {
 
         futureService.runBackfill(ACTIVE_NOW)
 
-        verify(exactly = 0) { repository.findKantBackfillCandidateIds(any()) }
+        verify(exactly = 0) { repository.findKantBackfillCandidates(any()) }
     }
 
     @Test
@@ -83,7 +83,7 @@ class KantBackfillServiceTest {
 
         service.runBackfill(ACTIVE_NOW)
 
-        verify(exactly = 0) { repository.findKantBackfillCandidateIds(any()) }
+        verify(exactly = 0) { repository.findKantBackfillCandidates(any()) }
     }
 
     @Test
@@ -95,11 +95,7 @@ class KantBackfillServiceTest {
                 mockBehandling(type = Type.BEGJAERING_OM_GJENOPPTAK_FOER_2027, feilregistrert = true),
                 mockBehandling(type = Type.ANKE_I_TRYGDERETTEN_FOER_2027, completed = true),
             )
-        every { repository.findKantBackfillCandidateIds(any()) } returns
-            cases.map { it.id }
-        cases.forEach { case ->
-            every { repository.findByIdEager(case.id) } returns case.behandling
-        }
+        every { repository.findKantBackfillCandidates(any()) } returns cases.map { it.behandling }
 
         service.runBackfill(ACTIVE_NOW)
 
@@ -131,15 +127,13 @@ class KantBackfillServiceTest {
                     trygderettenSaksnummer = "2026-202",
                 ),
             )
-        every { repository.findKantBackfillCandidateIds(any()) } returns
-            cases.map { it.id }
+        every { repository.findKantBackfillCandidates(any()) } returns cases.map { it.behandling }
         cases.forEach { case ->
             assertThat(case.kantReference.kantReference).isNull()
             assertThat(case.behandling.feilregistrering).isNull()
             assertThat(case.behandling.ferdigstilling).isNull()
         }
         cases.forEach { case ->
-            every { repository.findByIdEager(case.id) } returns case.behandling
             every { repository.save(case.behandling) } returns case.behandling
             every {
                 kantService.createSaksdataInKant(
@@ -170,6 +164,9 @@ class KantBackfillServiceTest {
             verify { case.kantReference.kantReference = kantId }
             verify { repository.save(case.behandling) }
         }
+        verify(exactly = 1) { repository.findKantBackfillCandidates(25) }
+        verify(exactly = 0) { repository.findByIdEager(any()) }
+        verify(exactly = 0) { repository.findById(any()) }
     }
 
     @Test
@@ -177,8 +174,7 @@ class KantBackfillServiceTest {
         every { schedulerHealthGate.isReady() } returns true
         val case = mockBehandling(type = Type.ANKE_FOER_2027)
         val kantId = UUID.randomUUID()
-        every { repository.findKantBackfillCandidateIds(any()) } returns listOf(case.id)
-        every { repository.findByIdEager(case.id) } returns case.behandling
+        every { repository.findKantBackfillCandidates(any()) } returns listOf(case.behandling)
         every { repository.save(case.behandling) } returns case.behandling
         every { case.kantReference.kantReference } returnsMany listOf(null, kantId)
         every {
@@ -215,10 +211,8 @@ class KantBackfillServiceTest {
         val failed = mockBehandling(type = Type.ANKE_I_TRYGDERETTEN_FOER_2027)
         val last = mockBehandling(type = Type.BEGJAERING_OM_GJENOPPTAK_FOER_2027)
         val cases = listOf(first, failed, last)
-        every { repository.findKantBackfillCandidateIds(any()) } returns
-            cases.map { it.id }
+        every { repository.findKantBackfillCandidates(any()) } returns cases.map { it.behandling }
         cases.forEach { case ->
-            every { repository.findByIdEager(case.id) } returns case.behandling
             every { repository.save(case.behandling) } returns case.behandling
             every {
                 kantService.createSaksdataInKant(

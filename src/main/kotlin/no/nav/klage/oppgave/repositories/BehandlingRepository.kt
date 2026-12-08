@@ -73,7 +73,7 @@ interface BehandlingRepository :
 
     @Query(
         value = """
-            SELECT id
+            SELECT *
             FROM klage.behandling
             WHERE behandling_type IN (
                 'anke_foer_2027',
@@ -90,7 +90,7 @@ interface BehandlingRepository :
         """,
         nativeQuery = true,
     )
-    fun findKantBackfillCandidateIds(limit: Int): List<UUID>
+    fun findKantBackfillCandidates(limit: Int): List<Behandling>
 
     fun findByFerdigstillingAvsluttetIsNullAndFerdigstillingAvsluttetAvSaksbehandlerIsNotNullAndFeilregistreringIsNull(): List<Behandling>
 
