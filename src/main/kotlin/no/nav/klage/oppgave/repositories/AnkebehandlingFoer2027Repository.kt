@@ -13,10 +13,10 @@ interface AnkebehandlingFoer2027Repository : JpaRepository<AnkebehandlingFoer202
 
     @Query(
         """
-        FROM AnkebehandlingFoer2027 
-        WHERE sakenGjelder.partId.value = :sakenGjelder 
-        AND ferdigstilling.avsluttet IS NOT NULL 
-        AND feilregistrering IS NULL 
+        FROM AnkebehandlingFoer2027
+        WHERE sakenGjelder.partId.value = :sakenGjelder
+        AND ferdigstilling.avsluttet IS NOT NULL
+        AND feilregistrering IS NULL
         AND kildeReferanse = :kildeReferanse
         AND ferdigstilling.avsluttetAvSaksbehandler < :dateLimit
         ORDER BY ferdigstilling.avsluttetAvSaksbehandler DESC

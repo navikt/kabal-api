@@ -113,6 +113,17 @@ class KantService(
         kantApiClient.updateSaksdata(id = behandling.kantReference, input = input)
     }
 
+    fun updateSaksdata(behandling: BehandlingWithEventualKantReference) {
+        if (behandling.kantReference == null) return
+        behandling as Behandling
+        val input =
+            KantUpdateInput(
+                registreringshjemmelIdSet = behandling.registreringshjemler.map { it.id }.toSet(),
+                trygderettenSaksnummer = getTrygderettenSaksnummer(behandling),
+            )
+        kantApiClient.updateSaksdata(id = behandling.kantReference!!, input = input)
+    }
+
     fun deleteSaksdata(behandling: BehandlingWithKantReference) {
         kantApiClient.deleteSaksdata(id = behandling.kantReference)
     }

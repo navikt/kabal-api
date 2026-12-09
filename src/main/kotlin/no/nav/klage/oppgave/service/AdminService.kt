@@ -16,7 +16,6 @@ import no.nav.klage.kodeverk.klageenheter
 import no.nav.klage.kodeverk.styringsenheter
 import no.nav.klage.kodeverk.ytelse.Ytelse
 import no.nav.klage.oppgave.clients.kabaldocument.KabalDocumentGateway
-import no.nav.klage.oppgave.clients.kaka.KakaApiGateway
 import no.nav.klage.oppgave.clients.klagefssproxy.domain.FeilregistrertInKabalInput
 import no.nav.klage.oppgave.clients.klagefssproxy.domain.GetSakAppAccessInput
 import no.nav.klage.oppgave.clients.klagefssproxy.domain.SakFromKlanke
@@ -51,7 +50,6 @@ import no.nav.klage.oppgave.domain.events.BehandlingChangedEvent.Change.Companio
 import no.nav.klage.oppgave.domain.kafka.EventType
 import no.nav.klage.oppgave.domain.kafka.UtsendingStatus
 import no.nav.klage.oppgave.domain.saksbehandler.SaksbehandlerEnheter
-import no.nav.klage.oppgave.repositories.AnkebehandlingEtter2027Repository
 import no.nav.klage.oppgave.repositories.AnkebehandlingFoer2027Repository
 import no.nav.klage.oppgave.repositories.BehandlingRepository
 import no.nav.klage.oppgave.repositories.KlagebehandlingRepository
@@ -60,7 +58,6 @@ import no.nav.klage.oppgave.repositories.PersonProtectionRepository
 import no.nav.klage.oppgave.repositories.SakPersongalleriRepository
 import no.nav.klage.oppgave.repositories.TaskListMerkantilRepository
 import no.nav.klage.oppgave.repositories.UnassignedBehandlingWithInngaaendeDokument
-import no.nav.klage.oppgave.util.KakaVersionUtil
 import no.nav.klage.oppgave.util.TokenUtil
 import no.nav.klage.oppgave.util.getLogger
 import no.nav.klage.oppgave.util.getTeamLogger
@@ -111,9 +108,7 @@ class AdminService(
     private val transactionTemplate: TransactionTemplate,
     private val safFacade: SafFacade,
     private val kabalDocumentGateway: KabalDocumentGateway,
-    private val ankebehandlingEtter2027Repository: AnkebehandlingEtter2027Repository,
-    private val kakaApiGateway: KakaApiGateway,
-    private val kakaVersionUtil: KakaVersionUtil,
+    private val kantService: KantService,
 ) {
     @Value($$"${KLAGE_BACKEND_GROUP_ID}")
     lateinit var klageBackendGroupId: String
@@ -1194,45 +1189,5 @@ class AdminService(
         }
 
         logger.debug("Backfill person protection done. Created: {}, failed/missed: {}", createdCount, failedCount)
-    }
-
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    fun backfillAnkeEtter2027KakaReferences(): Int {
-        val candidateIds =
-            transactionTemplate.execute {
-                ankebehandlingEtter2027Repository.findKakaBackfillCandidateIds()
-            }
-
-        var updatedCount = 0
-        candidateIds.forEach { id ->
-            val updated =
-                transactionTemplate.execute {
-                    val behandling = ankebehandlingEtter2027Repository.findByIdForUpdate(id) ?: return@execute false
-                    if (
-                        behandling.kakaKvalitetsvurderingId != null ||
-                        behandling.ferdigstilling?.avsluttet != null ||
-                        behandling.ferdigstilling?.avsluttetAvSaksbehandler != null ||
-                        behandling.feilregistrering != null
-                    ) {
-                        return@execute false
-                    }
-
-                    val kvalitetsvurderingVersion = kakaVersionUtil.getKakaVersion()
-                    val kakaOutput =
-                        kakaApiGateway.createKvalitetsvurdering(
-                            kvalitetsvurderingVersion = kvalitetsvurderingVersion,
-                        )
-                    behandling.kakaKvalitetsvurderingId = kakaOutput.kvalitetsvurderingId
-                    behandling.kakaKvalitetsvurderingVersion = kvalitetsvurderingVersion
-                    ankebehandlingEtter2027Repository.save(behandling)
-                    true
-                }
-
-            if (updated == true) {
-                updatedCount++
-            }
-        }
-
-        return updatedCount
     }
 }

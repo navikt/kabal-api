@@ -17,7 +17,9 @@ import no.nav.klage.oppgave.domain.behandling.AnkeITrygderettenbehandlingFoer202
 import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingITrygderetten
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualKantReference
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualTrygderettenSaksnummer
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithKantReference
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithKvalitetsvurdering
 import no.nav.klage.oppgave.domain.behandling.GjenopptakITrygderettenbehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.embedded.Klager
@@ -47,6 +49,7 @@ class TrygderettenSaksnummerServiceTest {
     private val innloggetSaksbehandlerService = mockk<InnloggetSaksbehandlerService>()
     private val dokumentRepository = mockk<DokumentUnderArbeidRepository>()
     private val notificationsClient = mockk<KlageNotificationsApiClient>()
+    private val kantService = mockk<KantService>()
     private val service =
         BehandlingService(
             behandlingRepository = repository,
@@ -71,7 +74,7 @@ class TrygderettenSaksnummerServiceTest {
             gosysOppgaveService = mockk(),
             kodeverkService = mockk(),
             klageNotificationsApiClient = notificationsClient,
-            kantService = mockk(),
+            kantService = kantService,
             kantActivationService = mockk(relaxed = true),
         )
 
@@ -87,6 +90,14 @@ class TrygderettenSaksnummerServiceTest {
                     trygderettenSaksnummer = "2026123",
                 )
             } returns listOf(UUID.randomUUID())
+
+            every {
+                kantService.updateSaksdata(any<BehandlingWithKantReference>())
+            } returns Unit
+
+            every {
+                kantService.updateSaksdata(any<BehandlingWithEventualKantReference>())
+            } returns Unit
 
             val modified =
                 service.setTrygderettenSaksnummer(
@@ -121,6 +132,14 @@ class TrygderettenSaksnummerServiceTest {
         val behandling = behandlingerWithTrygerettenSaksnummer().first()
         prepare(behandling)
         (behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer = "2026123"
+
+        every {
+            kantService.updateSaksdata(any<BehandlingWithKantReference>())
+        } returns Unit
+
+        every {
+            kantService.updateSaksdata(any<BehandlingWithEventualKantReference>())
+        } returns Unit
 
         val modified =
             service.setTrygderettenSaksnummer(
