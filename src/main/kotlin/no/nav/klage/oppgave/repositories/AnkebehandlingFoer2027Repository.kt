@@ -11,8 +11,6 @@ import java.util.UUID
 interface AnkebehandlingFoer2027Repository : JpaRepository<AnkebehandlingFoer2027, UUID> {
     fun findByKakaKvalitetsvurderingVersionIs(version: Int): List<AnkebehandlingFoer2027>
 
-    fun findByKantReferenceIsNotNullAndFerdigstillingIsNotNullAndFeilregistreringIsNotNull(): List<AnkebehandlingFoer2027>
-
     @Query(
         """
         FROM AnkebehandlingFoer2027
