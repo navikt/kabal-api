@@ -57,6 +57,7 @@ import no.nav.klage.oppgave.api.view.BehandlingDetaljerView
 import no.nav.klage.oppgave.api.view.DokumentReferanse
 import no.nav.klage.oppgave.api.view.DokumentUnderArbeidMetadata
 import no.nav.klage.oppgave.clients.kabaldocument.KabalDocumentGateway
+import no.nav.klage.oppgave.clients.klageunleashproxy.KlageUnleashProxyClient
 import no.nav.klage.oppgave.clients.saf.SafFacade
 import no.nav.klage.oppgave.clients.saf.graphql.Journalpost
 import no.nav.klage.oppgave.clients.saf.graphql.Journalstatus
@@ -162,6 +163,7 @@ class DokumentUnderArbeidService(
     @Value($$"${spring.profiles.active:}") private val activeSpringProfile: String,
     private val documentPolicyService: DocumentPolicyService,
     private val transactionTemplate: TransactionTemplate,
+    private val klageUnleashProxyClient: KlageUnleashProxyClient,
 ) {
     companion object {
         @Suppress("JAVA_CLASS_ON_COMPANION")
@@ -174,6 +176,7 @@ class DokumentUnderArbeidService(
         const val GJENOPPTAKELSESBEGJAERING_EKSPEDISJONSBREV_TIL_TR_TEMPLATE_NAME = "gjenopptakelsesbegjæring-ekspedisjonsbrev-til-tr"
         const val ETTERSENDING_TIL_TR_TEMPLATE_NAME = "ettersending-til-trygderetten"
         const val GJENOPPTAKELSESBEGJAERING_ETTERSENDING_TIL_TR_TEMPLATE_NAME = "gjenopptakelsesbegjæring-ettersending-til-tr"
+        private const val STOP_DOCUMENTS_TO_DPO_TOGGLE = "stop-documents-to-dpo"
     }
 
     private val metricForSmartDocumentVersions =
@@ -1446,6 +1449,13 @@ class DokumentUnderArbeidService(
             "Validated finnOgMarkerFerdigHovedDokument action. Duration: {} ms",
             duration.inWholeMilliseconds,
         )
+
+        if (hovedDokument.dokumentType == DokumentType.EKSPEDISJONSBREV_TIL_TRYGDERETTEN &&
+            klageUnleashProxyClient.isEnabled(feature = STOP_DOCUMENTS_TO_DPO_TOGGLE, navIdent = utfoerendeIdent)
+        ) {
+            logger.warn("Stopped finishing document {} to Trygderetten due to feature toggle.", hovedDokument.id)
+            throw DokumentValidationException("Det er ikke mulig å sende til Trygderetten nå. Prøv igjen senere.")
+        }
 
         hovedDokument.journalfoerendeEnhetId =
             if (systemContext) {
