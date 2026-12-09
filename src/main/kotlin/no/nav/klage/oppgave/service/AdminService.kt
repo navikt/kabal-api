@@ -39,6 +39,7 @@ import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.AnkebehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingEtterTrygderettenOpphevet
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualKantReference
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithMottakDokument
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithVarsletBehandlingstid
 import no.nav.klage.oppgave.domain.behandling.GjenopptaksbehandlingEtter2027
@@ -1189,5 +1190,18 @@ class AdminService(
         }
 
         logger.debug("Backfill person protection done. Created: {}, failed/missed: {}", createdCount, failedCount)
+    }
+
+    fun backfillKantStuff() {
+        val candidates =
+            ankebehandlingFoer2027Repository
+                .findByKantReferenceIsNotNullAndFerdigstillingIsNullAndFeilregistreringIsNull()
+        logger.debug("Found {} candidates", candidates.size)
+        candidates.forEach {
+            logger.debug("Updating kant for behandling with id {}", it.id)
+            kantService.updateSaksdata(it as BehandlingWithEventualKantReference)
+            logger.debug("Updated kant for behandling with id {}", it.id)
+        }
+        logger.debug("Finished updating Kant")
     }
 }
