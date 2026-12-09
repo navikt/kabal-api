@@ -1723,9 +1723,7 @@ class BehandlingService(
             kantService.updateSaksdata(
                 behandling = behandling,
             )
-        }
-
-        if (behandling is BehandlingWithEventualKantReference) {
+        } else if (behandling is BehandlingWithEventualKantReference) {
             kantService.updateSaksdata(
                 behandling = behandling,
             )
@@ -3146,9 +3144,7 @@ class BehandlingService(
             kantService.updateSaksdata(
                 behandling = behandling,
             )
-        }
-
-        if (behandling is BehandlingWithEventualKantReference) {
+        } else if (behandling is BehandlingWithEventualKantReference) {
             kantService.updateSaksdata(
                 behandling = behandling,
             )
