@@ -68,6 +68,10 @@ class DevOnlyAdminController(
         }
     }
 
+    @GetMapping("/backfill-kant-stuff")
+    @ResponseStatus(HttpStatus.OK)
+    fun backfillKantStuff() = adminService.backfillKantStuff()
+
     @GetMapping("/behandlinger/{id}/reindexdev", produces = ["application/json"])
     @ResponseStatus(HttpStatus.OK)
     fun reindexBehandling(
