@@ -34,6 +34,7 @@ internal class AdminServiceTest {
             behandlingRepository = mockk(relaxed = true),
             klagebehandlingRepository = mockk(relaxed = true),
             ankebehandlingFoer2027Repository = mockk(relaxed = true),
+            ankebehandlingEtter2027Repository = mockk(relaxed = true),
             omgjoeringskravbehandlingRepository = mockk(relaxed = true),
             dokumentUnderArbeidRepository = mockk(relaxed = true),
             behandlingEndretKafkaProducer = mockk(relaxed = true),
