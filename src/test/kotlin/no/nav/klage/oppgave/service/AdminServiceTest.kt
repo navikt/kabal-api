@@ -11,27 +11,33 @@ import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.Klagebehandling
 import no.nav.klage.oppgave.domain.behandling.embedded.Tildeling
+import no.nav.klage.oppgave.domain.events.BehandlingDeletedInDevEvent
 import no.nav.klage.oppgave.domain.saksbehandler.SaksbehandlerEnhet
 import no.nav.klage.oppgave.domain.saksbehandler.SaksbehandlerEnheter
 import no.nav.klage.oppgave.domain.saksbehandler.SaksbehandlerPersonligInfo
 import no.nav.klage.oppgave.domain.saksbehandler.SaksbehandlerSluttdato
+import no.nav.klage.oppgave.repositories.BehandlingRepository
 import no.nav.slackposter.Severity
 import no.nav.slackposter.SlackClient
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.springframework.context.ApplicationEventPublisher
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.util.Optional
 import java.util.UUID
 
 internal class AdminServiceTest {
     private val klageLookupGateway = mockk<KlageLookupGateway>()
     private val slackClient = mockk<SlackClient>(relaxed = true)
     private val kabalInnstillingerService = mockk<KabalInnstillingerService>()
+    private val behandlingRepository = mockk<BehandlingRepository>(relaxed = true)
+    private val applicationEventPublisher = mockk<ApplicationEventPublisher>(relaxed = true)
 
     private val adminService =
         AdminService(
             kafkaDispatcher = mockk(relaxed = true),
-            behandlingRepository = mockk(relaxed = true),
+            behandlingRepository = behandlingRepository,
             klagebehandlingRepository = mockk(relaxed = true),
             ankebehandlingFoer2027Repository = mockk(relaxed = true),
             omgjoeringskravbehandlingRepository = mockk(relaxed = true),
@@ -48,7 +54,7 @@ internal class AdminServiceTest {
             minsideMicrofrontendService = mockk(relaxed = true),
             slackClient = slackClient,
             kabalInnstillingerService = kabalInnstillingerService,
-            applicationEventPublisher = mockk(relaxed = true),
+            applicationEventPublisher = applicationEventPublisher,
             schedulerHealthGate = mockk(relaxed = true),
             merkantilRepository = mockk(relaxed = true),
             sakPersongalleriRepository = mockk(relaxed = true),
@@ -61,6 +67,18 @@ internal class AdminServiceTest {
         ).apply {
             klageBackendGroupId = "klage-backend-group-id"
         }
+
+    @Test
+    fun `deleting a dev behandling requests Kaptein cache cleanup`() {
+        val behandlingId = UUID.randomUUID()
+        val behandling = mockk<Behandling>()
+        every { behandling.shouldUpdateInfotrygd() } returns false
+        every { behandlingRepository.findById(behandlingId) } returns Optional.of(behandling)
+
+        adminService.deleteBehandlingInDev(behandlingId)
+
+        verify(exactly = 1) { applicationEventPublisher.publishEvent(BehandlingDeletedInDevEvent(behandlingId)) }
+    }
 
     @Test
     fun `no single saksbehandler has all behandling hjemler`() {

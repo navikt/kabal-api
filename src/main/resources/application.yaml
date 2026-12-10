@@ -112,6 +112,9 @@ KAKA_API_APP_NAME: kaka-api
 KANT_API_BASE_URL: http://kant-api
 KANT_API_APP_NAME: kant-api
 
+KAPTEIN_API_BASE_URL: http://kaptein-api
+KAPTEIN_API_APP_NAME: kaptein-api
+
 KABAL_SEARCH_BASE_URL: http://kabal-search
 KABAL_SEARCH_APP_NAME: kabal-search
 
