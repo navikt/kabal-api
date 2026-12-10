@@ -16,6 +16,7 @@ class DeleteBehandlingFromKapteinEventListener(
 ) {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     fun deleteBehandling(event: BehandlingDeletedInDevEvent) {
+        logger.debug("Deleting behandling {} in kaptein-api.", event.behandlingId)
         try {
             val status = kapteinApiClient.deleteBehandling(event.behandlingId)
             if (status != HttpStatus.NO_CONTENT && status != HttpStatus.NOT_FOUND) {
@@ -24,6 +25,8 @@ class DeleteBehandlingFromKapteinEventListener(
         } catch (_: Exception) {
             logger.warn("Could not delete behandling from Kaptein cache in dev: token or HTTP request failed")
         }
+
+        logger.debug("Finished deleting behandling {} in kaptein-api.", event.behandlingId)
     }
 
     companion object {
