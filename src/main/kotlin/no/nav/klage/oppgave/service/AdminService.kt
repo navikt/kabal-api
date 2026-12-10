@@ -224,7 +224,7 @@ class AdminService(
         }
 
         val behandling = behandlingRepository.findById(behandlingId).get()
-
+        logger.debug("For crosscheck with kaptein deletion, id {}, type {}", behandling.id, behandling.type)
         val journalpostIdsFromMottakDokument =
             if (behandling is BehandlingWithMottakDokument) {
                 behandling.mottakDokument.map { it.journalpostId }.toSet()
