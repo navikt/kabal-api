@@ -24,6 +24,8 @@ interface AnkebehandlingEtter2027Repository : JpaRepository<AnkebehandlingEtter2
     )
     fun findKakaBackfillCandidateIds(): List<UUID>
 
+    fun findByFeilregistreringIsNullAndFerdigstillingIsNull(): List<AnkebehandlingEtter2027>
+
     // Can be deleted after backfill
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("FROM AnkebehandlingEtter2027 WHERE id = :id")

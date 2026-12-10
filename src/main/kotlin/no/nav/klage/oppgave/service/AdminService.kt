@@ -39,7 +39,6 @@ import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.AnkebehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingEtterTrygderettenOpphevet
-import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualKantReference
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithMottakDokument
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithVarsletBehandlingstid
 import no.nav.klage.oppgave.domain.behandling.GjenopptaksbehandlingEtter2027
@@ -51,6 +50,7 @@ import no.nav.klage.oppgave.domain.events.BehandlingChangedEvent.Change.Companio
 import no.nav.klage.oppgave.domain.kafka.EventType
 import no.nav.klage.oppgave.domain.kafka.UtsendingStatus
 import no.nav.klage.oppgave.domain.saksbehandler.SaksbehandlerEnheter
+import no.nav.klage.oppgave.repositories.AnkebehandlingEtter2027Repository
 import no.nav.klage.oppgave.repositories.AnkebehandlingFoer2027Repository
 import no.nav.klage.oppgave.repositories.BehandlingRepository
 import no.nav.klage.oppgave.repositories.KlagebehandlingRepository
@@ -86,6 +86,7 @@ class AdminService(
     private val behandlingRepository: BehandlingRepository,
     private val klagebehandlingRepository: KlagebehandlingRepository,
     private val ankebehandlingFoer2027Repository: AnkebehandlingFoer2027Repository,
+    private val ankebehandlingEtter2027Repository: AnkebehandlingEtter2027Repository,
     private val omgjoeringskravbehandlingRepository: OmgjoeringskravbehandlingRepository,
     private val dokumentUnderArbeidRepository: DokumentUnderArbeidRepository,
     private val behandlingEndretKafkaProducer: BehandlingEndretKafkaProducer,
@@ -1193,13 +1194,11 @@ class AdminService(
     }
 
     fun backfillKantStuff() {
-        val candidates =
-            ankebehandlingFoer2027Repository
-                .findByKantReferenceIsNotNullAndFerdigstillingIsNullAndFeilregistreringIsNull()
+        val candidates = ankebehandlingEtter2027Repository.findByFeilregistreringIsNullAndFerdigstillingIsNull()
         logger.debug("Found {} candidates", candidates.size)
         candidates.forEach {
             logger.debug("Updating kant for behandling with id {}", it.id)
-            kantService.updateSaksdata(it as BehandlingWithEventualKantReference)
+            kantService.updateSaksdata(it)
             logger.debug("Updated kant for behandling with id {}", it.id)
         }
         logger.debug("Finished updating Kant")
