@@ -47,6 +47,7 @@ import no.nav.klage.oppgave.domain.behandling.Klagebehandling
 import no.nav.klage.oppgave.domain.behandling.Omgjoeringskravbehandling
 import no.nav.klage.oppgave.domain.events.BehandlingChangedEvent
 import no.nav.klage.oppgave.domain.events.BehandlingChangedEvent.Change.Companion.createChange
+import no.nav.klage.oppgave.domain.events.BehandlingDeletedInDevEvent
 import no.nav.klage.oppgave.domain.kafka.EventType
 import no.nav.klage.oppgave.domain.kafka.UtsendingStatus
 import no.nav.klage.oppgave.domain.saksbehandler.SaksbehandlerEnheter
@@ -223,7 +224,7 @@ class AdminService(
         }
 
         val behandling = behandlingRepository.findById(behandlingId).get()
-
+        logger.debug("For crosscheck with kaptein deletion, id {}, type {}", behandling.id, behandling.type)
         val journalpostIdsFromMottakDokument =
             if (behandling is BehandlingWithMottakDokument) {
                 behandling.mottakDokument.map { it.journalpostId }.toSet()
@@ -252,6 +253,8 @@ class AdminService(
             journalpostIdsFromDokumentUnderArbeid = journalpostIdsFromDokumentUnderArbeid,
             journalpostIdsFromMottakDokument = journalpostIdsFromMottakDokument,
         )
+
+        applicationEventPublisher.publishEvent(BehandlingDeletedInDevEvent(behandlingId))
     }
 
     /**
