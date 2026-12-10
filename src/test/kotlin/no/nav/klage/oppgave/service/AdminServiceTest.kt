@@ -4,6 +4,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import no.nav.klage.kodeverk.Enhet
+import no.nav.klage.kodeverk.Type
 import no.nav.klage.kodeverk.hjemmel.Hjemmel
 import no.nav.klage.kodeverk.ytelse.Ytelse
 import no.nav.klage.oppgave.clients.klagelookup.KlageLookupGateway
@@ -74,6 +75,8 @@ internal class AdminServiceTest {
         val behandling = mockk<Behandling>()
         every { behandling.shouldUpdateInfotrygd() } returns false
         every { behandlingRepository.findById(behandlingId) } returns Optional.of(behandling)
+        every { behandling.id } returns behandlingId
+        every { behandling.type } returns Type.KLAGE
 
         adminService.deleteBehandlingInDev(behandlingId)
 
