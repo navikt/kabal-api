@@ -230,7 +230,11 @@ class DokumentUnderArbeidController(
         return DokumentUnderArbeidMetadata(
             behandlingId = behandlingId,
             documentId = dokumentId,
-            title = dokumentUnderArbeidService.getDokumentUnderArbeid(dokumentId).name,
+            title =
+                dokumentUnderArbeidService.getDokumentUnderArbeidTitle(
+                    behandlingId = behandlingId,
+                    dokumentId = dokumentId,
+                ),
         )
     }
 
@@ -324,7 +328,10 @@ class DokumentUnderArbeidController(
         @PathVariable("dokumentid") dokumentId: UUID,
     ): List<DocumentValidationResponse> {
         // Only called for hoveddokumenter
-        return dokumentUnderArbeidService.validateDokumentUnderArbeidAndVedlegg(dokumentId)
+        return dokumentUnderArbeidService.validateDokumentUnderArbeidAndVedlegg(
+            behandlingId = behandlingId,
+            dokumentUnderArbeidId = dokumentId,
+        )
     }
 
     @PutMapping("/{dokumentid}/tittel")
@@ -366,6 +373,7 @@ class DokumentUnderArbeidController(
 
     @GetMapping("/mergedocuments/{dokumentUnderArbeidId}/pdf")
     fun getMergedDocuments(
+        @PathVariable("behandlingId") behandlingId: UUID,
         @PathVariable dokumentUnderArbeidId: UUID,
     ): ResponseEntity<Resource> {
         logMethodDetails(
@@ -374,7 +382,11 @@ class DokumentUnderArbeidController(
             logger = logger,
         )
 
-        val (fileResource, title) = dokumentUnderArbeidService.mergeDUAAndCreatePDF(dokumentUnderArbeidId)
+        val (fileResource, title) =
+            dokumentUnderArbeidService.mergeDUAAndCreatePDF(
+                behandlingId = behandlingId,
+                dokumentUnderArbeidId = dokumentUnderArbeidId,
+            )
         val responseHeaders = HttpHeaders()
         responseHeaders.contentType = MediaType.APPLICATION_PDF
         responseHeaders.add(

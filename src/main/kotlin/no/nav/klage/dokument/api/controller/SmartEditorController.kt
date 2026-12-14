@@ -83,10 +83,12 @@ class SmartEditorController(
     )
     @GetMapping("/{dokumentId}/versions/{version}")
     fun getDocumentVersion(
+        @PathVariable("behandlingId") behandlingId: UUID,
         @PathVariable("dokumentId") documentId: UUID,
         @PathVariable("version") version: Int,
     ): JsonNode =
         smartDocumentService.getSmartDocumentVersion(
+            behandlingId = behandlingId,
             documentId = documentId,
             version = version,
         )
@@ -107,10 +109,12 @@ class SmartEditorController(
     )
     @PostMapping("/{dokumentId}/comments")
     fun createComment(
+        @PathVariable("behandlingId") behandlingId: UUID,
         @PathVariable("dokumentId") documentId: UUID,
         @RequestBody commentInput: CommentInput,
     ): CommentOutput =
         smartDocumentService.createComment(
+            behandlingId = behandlingId,
             documentId = documentId,
             commentInput = commentInput,
         )
@@ -121,11 +125,13 @@ class SmartEditorController(
     )
     @PatchMapping("/{dokumentId}/comments/{commentId}")
     fun modifyComment(
+        @PathVariable("behandlingId") behandlingId: UUID,
         @PathVariable("dokumentId") documentId: UUID,
         @PathVariable("commentId") commentId: UUID,
         @RequestBody modifyCommentInput: ModifyCommentInput,
     ): CommentOutput =
         smartDocumentService.modifyComment(
+            behandlingId = behandlingId,
             documentId = documentId,
             commentId = commentId,
             modifyCommentInput = modifyCommentInput,
@@ -137,9 +143,11 @@ class SmartEditorController(
     )
     @GetMapping("/{dokumentId}/comments")
     fun getAllCommentsWithPossibleThreads(
+        @PathVariable("behandlingId") behandlingId: UUID,
         @PathVariable("dokumentId") documentId: UUID,
     ): List<CommentOutput> =
         smartDocumentService.getAllCommentsWithPossibleThreads(
+            behandlingId = behandlingId,
             documentId = documentId,
         )
 
@@ -149,11 +157,13 @@ class SmartEditorController(
     )
     @PostMapping("/{dokumentId}/comments/{commentId}/replies")
     fun replyToComment(
+        @PathVariable("behandlingId") behandlingId: UUID,
         @PathVariable("dokumentId") documentId: UUID,
         @PathVariable("commentId") commentId: UUID,
         @RequestBody commentInput: CommentInput,
     ): CommentOutput =
         smartDocumentService.replyToComment(
+            behandlingId = behandlingId,
             documentId = documentId,
             commentId = commentId,
             commentInput = commentInput,
@@ -165,10 +175,12 @@ class SmartEditorController(
     )
     @GetMapping("/{dokumentId}/comments/{commentId}")
     fun getCommentWithPossibleThread(
+        @PathVariable("behandlingId") behandlingId: UUID,
         @PathVariable("dokumentId") documentId: UUID,
         @PathVariable("commentId") commentId: UUID,
     ): CommentOutput =
         smartDocumentService.getCommentWithPossibleThreads(
+            behandlingId = behandlingId,
             documentId = documentId,
             commentId = commentId,
         )
