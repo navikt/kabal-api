@@ -105,6 +105,7 @@ spec:
         - application: klage-notifications-api
         - application: klage-unleash-proxy
         - application: klage-lookup
+        - application: kaptein-api
         - application: clamav
           namespace: nais-system
         - application: logging
