@@ -30,6 +30,8 @@ class TokenUtil(
     private val kakaApiScope: String,
     @Value($$"api://${NAIS_CLUSTER_NAME}.${NAIS_NAMESPACE}.${KANT_API_APP_NAME}/.default")
     private val kantApiScope: String,
+    @Value($$"api://${NAIS_CLUSTER_NAME}.${NAIS_NAMESPACE}.${KAPTEIN_API_APP_NAME}/.default")
+    private val kapteinApiScope: String,
     @Value($$"api://${NAIS_CLUSTER_NAME}.${NAIS_NAMESPACE}.${KABAL_FILE_API_APP_NAME}/.default")
     private val kabalFileApiScope: String,
     @Value($$"api://${NAIS_CLUSTER_NAME}.${NAIS_NAMESPACE}.${KABAL_INNSTILLINGER_APP_NAME}/.default")
@@ -88,6 +90,8 @@ class TokenUtil(
     fun getAppAccessTokenWithKakaApiScope(): String = texasClient.machineToMachineToken(kakaApiScope)
 
     fun getAppAccessTokenWithKantApiScope(): String = texasClient.machineToMachineToken(kantApiScope)
+
+    fun getAppAccessTokenWithKapteinApiScope(): String = texasClient.machineToMachineToken(kapteinApiScope)
 
     fun getUserAccessTokenWithKabalInnstillingerScope(): String = texasClient.onBehalfOfCurrentUser(kabalInnstillingerScope)
 
