@@ -206,6 +206,11 @@ class DokumentUnderArbeidService(
             } else {
                 behandlingService.getBehandlingAndCheckReadAccessToSak(behandlingId)
             }
+
+        if (parentId != null) {
+            getDokumentUnderArbeidInBehandling(dokumentId = parentId, behandlingId = behandlingId)
+        }
+
         val behandlingRole = behandling.getRoleInBehandling(utfoerendeIdent)
 
         val duration =
@@ -380,7 +385,7 @@ class DokumentUnderArbeidService(
             throw DokumentValidationException("Per i dag støttes ikke å gjøre om vedlegg til hovedokument.")
         }
 
-        val dua = getDokumentUnderArbeid(persistentDokumentId)
+        val dua = getDokumentUnderArbeidInBehandling(dokumentId = persistentDokumentId, behandlingId = behandlingId)
 
         val behandling = behandlingService.getBehandlingAndCheckReadAccessToSak(behandlingId = behandlingId)
 
@@ -491,6 +496,8 @@ class DokumentUnderArbeidService(
         innloggetIdent: String,
     ): JournalfoerteDokumenterResponse {
         val behandling = behandlingService.getBehandlingAndCheckReadAccessToSak(behandlingId)
+
+        getDokumentUnderArbeidInBehandling(dokumentId = journalfoerteDokumenterInput.parentId, behandlingId = behandlingId)
 
         val behandlingRole = behandling.getRoleInBehandling(innloggetIdent)
 
@@ -673,13 +680,37 @@ class DokumentUnderArbeidService(
             throw DocumentDoesNotExistException("Dokumentet med id $dokumentId finnes ikke.")
         }
 
+    /**
+     * Access is checked against the behandlingId from the URL, so the document must belong to that behandling.
+     * Otherwise access to one sak could be used to read or modify documents in another.
+     * Responds as if the document does not exist, so we don't reveal that the ID exists.
+     */
+    fun getDokumentUnderArbeidInBehandling(
+        dokumentId: UUID,
+        behandlingId: UUID,
+    ): DokumentUnderArbeid {
+        val dokumentUnderArbeid = getDokumentUnderArbeid(dokumentId)
+        if (dokumentUnderArbeid.behandlingId != behandlingId) {
+            throw DocumentDoesNotExistException("Dokumentet med id $dokumentId finnes ikke.")
+        }
+        return dokumentUnderArbeid
+    }
+
+    fun getDokumentUnderArbeidTitle(
+        behandlingId: UUID,
+        dokumentId: UUID,
+    ): String {
+        behandlingService.getBehandlingAndCheckReadAccessToSak(behandlingId)
+        return getDokumentUnderArbeidInBehandling(dokumentId = dokumentId, behandlingId = behandlingId).name
+    }
+
     fun updateDokumentType(
-        behandlingId: UUID, // Kan brukes i finderne for å "være sikker", men er egentlig overflødig..
+        behandlingId: UUID,
         dokumentId: UUID,
         newDokumentType: DokumentType,
         innloggetIdent: String,
     ): DokumentUnderArbeidAsHoveddokument {
-        val dokumentUnderArbeid = getDokumentUnderArbeid(dokumentId)
+        val dokumentUnderArbeid = getDokumentUnderArbeidInBehandling(dokumentId = dokumentId, behandlingId = behandlingId)
 
         // Sjekker tilgang på behandlingsnivå:
         val behandling = behandlingService.getBehandlingAndCheckReadAccessToSak(behandlingId)
@@ -769,7 +800,10 @@ class DokumentUnderArbeidService(
         innloggetIdent: String,
     ): DokumentUnderArbeidAsHoveddokument {
         val dokumentUnderArbeid =
-            getDokumentUnderArbeid(dokumentId) as OpplastetDokumentUnderArbeidAsHoveddokument
+            getDokumentUnderArbeidInBehandling(
+                dokumentId = dokumentId,
+                behandlingId = behandlingId,
+            ) as OpplastetDokumentUnderArbeidAsHoveddokument
 
         // Sjekker tilgang på behandlingsnivå:
         val behandling = behandlingService.getBehandlingAndCheckReadAccessToSak(behandlingId)
@@ -826,7 +860,11 @@ class DokumentUnderArbeidService(
         inngaaendeKanal: InngaaendeKanal,
         innloggetIdent: String,
     ): DokumentUnderArbeidAsHoveddokument {
-        val dokumentUnderArbeid = getDokumentUnderArbeid(dokumentId) as OpplastetDokumentUnderArbeidAsHoveddokument
+        val dokumentUnderArbeid =
+            getDokumentUnderArbeidInBehandling(
+                dokumentId = dokumentId,
+                behandlingId = behandlingId,
+            ) as OpplastetDokumentUnderArbeidAsHoveddokument
 
         val behandling = behandlingService.getBehandlingAndCheckReadAccessToSak(behandlingId)
 
@@ -878,13 +916,13 @@ class DokumentUnderArbeidService(
         avsenderInput: AvsenderInput,
         innloggetIdent: String,
     ): OpplastetDokumentUnderArbeidAsHoveddokument {
+        val dokumentUnderArbeid = getDokumentUnderArbeidInBehandling(dokumentId = dokumentId, behandlingId = behandlingId)
+
         // Validate part
         partSearchService.searchPart(
             identifikator = avsenderInput.identifikator,
             systemUserContext = true,
         )
-
-        val dokumentUnderArbeid = getDokumentUnderArbeid(dokumentId)
 
         if (dokumentUnderArbeid.isVedlegg()) {
             throw DokumentValidationException("Kan ikke sette avsender på vedlegg")
@@ -956,7 +994,7 @@ class DokumentUnderArbeidService(
         utfoerendeIdent: String,
         systemContext: Boolean,
     ): DokumentUnderArbeidAsHoveddokument {
-        val dokumentUnderArbeid = getDokumentUnderArbeid(dokumentId)
+        val dokumentUnderArbeid = getDokumentUnderArbeidInBehandling(dokumentId = dokumentId, behandlingId = behandlingId)
 
         validateMottakerList(
             mottakerInput = mottakerInput,
@@ -1576,10 +1614,16 @@ class DokumentUnderArbeidService(
         return hovedDokument
     }
 
-    fun validateDokumentUnderArbeidAndVedlegg(dokumentUnderArbeidId: UUID): List<DocumentValidationResponse> {
+    fun validateDokumentUnderArbeidAndVedlegg(
+        behandlingId: UUID,
+        dokumentUnderArbeidId: UUID,
+    ): List<DocumentValidationResponse> {
+        behandlingService.getBehandlingAndCheckReadAccessToSak(behandlingId)
         val dokumentUnderArbeid =
-            getDokumentUnderArbeid(dokumentUnderArbeidId)
-                as DokumentUnderArbeidAsHoveddokument
+            getDokumentUnderArbeidInBehandling(
+                dokumentId = dokumentUnderArbeidId,
+                behandlingId = behandlingId,
+            ) as DokumentUnderArbeidAsHoveddokument
         return validateDokumentUnderArbeidAndVedlegg(
             dokumentUnderArbeid = dokumentUnderArbeid,
             vedlegg = getVedlegg(hoveddokumentId = dokumentUnderArbeidId),
@@ -1784,14 +1828,17 @@ class DokumentUnderArbeidService(
     }
 
     fun getInnholdsfortegnelseAsFysiskDokument(
-        behandlingId: UUID, // Kan brukes i finderne for å "være sikker", men er egentlig overflødig..
+        behandlingId: UUID,
         hoveddokumentId: UUID,
         innloggetIdent: String,
     ): ResponseEntity<ByteArray> {
         // Sjekker tilgang på behandlingsnivå:
         val behandling = behandlingService.getBehandlingAndCheckReadAccessToSak(behandlingId)
         val dokument =
-            getDokumentUnderArbeid(hoveddokumentId) as DokumentUnderArbeidAsHoveddokument
+            getDokumentUnderArbeidInBehandling(
+                dokumentId = hoveddokumentId,
+                behandlingId = behandlingId,
+            ) as DokumentUnderArbeidAsHoveddokument
         if (dokument.dokumentType.isInngaaende()) {
             throw DokumentValidationException("${dokument.dokumentType.navn} støtter ikke vedleggsoversikt.")
         }
@@ -2085,7 +2132,11 @@ class DokumentUnderArbeidService(
         if (parentDocument.erMarkertFerdig()) {
             throw DokumentValidationException("Kan ikke koble til et dokument som er ferdigstilt")
         }
-        val currentDocument = getDokumentUnderArbeid(dokumentId)
+        val currentDocument =
+            getDokumentUnderArbeidInBehandling(
+                dokumentId = dokumentId,
+                behandlingId = parentDocument.behandlingId,
+            )
 
         if (parentDocument.isInngaaende()) {
             if (!(
@@ -2229,7 +2280,11 @@ class DokumentUnderArbeidService(
     ): DokumentView {
         // Sjekker tilgang på behandlingsnivå:
         val behandling = behandlingService.getBehandlingAndCheckReadAccessToSak(behandlingId)
-        val dokumentUnderArbeid = getDokumentUnderArbeid(dokumentUnderArbeidId)
+        val dokumentUnderArbeid =
+            getDokumentUnderArbeidInBehandling(
+                dokumentId = dokumentUnderArbeidId,
+                behandlingId = behandlingId,
+            )
         return getDokumentViewList(
             dokumentUnderArbeidList = listOf(dokumentUnderArbeid),
             behandling = behandling,
@@ -2516,8 +2571,16 @@ class DokumentUnderArbeidService(
 
     // No transaction: this makes several slow HTTP calls. Updates happen in short transactions inside.
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    fun mergeDUAAndCreatePDF(dokumentUnderArbeidId: UUID): Pair<FileSystemResource, String> {
-        val dokumentUnderArbeid = getDokumentUnderArbeid(dokumentUnderArbeidId) as DokumentUnderArbeidAsHoveddokument
+    fun mergeDUAAndCreatePDF(
+        behandlingId: UUID,
+        dokumentUnderArbeidId: UUID,
+    ): Pair<FileSystemResource, String> {
+        behandlingService.getBehandlingAndCheckReadAccessToSak(behandlingId)
+        val dokumentUnderArbeid =
+            getDokumentUnderArbeidInBehandling(
+                dokumentId = dokumentUnderArbeidId,
+                behandlingId = behandlingId,
+            ) as DokumentUnderArbeidAsHoveddokument
 
         val hoveddokumentPDFResource: Resource =
             if (dokumentUnderArbeid is SmartdokumentUnderArbeidAsHoveddokument) {
@@ -2963,8 +3026,12 @@ class DokumentUnderArbeidService(
         behandlingId: UUID,
         dokumentId: UUID,
     ): DokumentUnderArbeidMetadata {
+        behandlingService.getBehandlingAndCheckReadAccessToSak(behandlingId)
         val dokument =
-            getDokumentUnderArbeid(dokumentId) as DokumentUnderArbeidAsHoveddokument
+            getDokumentUnderArbeidInBehandling(
+                dokumentId = dokumentId,
+                behandlingId = behandlingId,
+            ) as DokumentUnderArbeidAsHoveddokument
 
         val title = "Vedleggsoversikt til \"${dokument.name}\", ${LocalDate.now().format(DATE_FORMAT)}"
 

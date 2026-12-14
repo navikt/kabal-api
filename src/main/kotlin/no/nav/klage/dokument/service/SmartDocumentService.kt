@@ -186,6 +186,7 @@ class SmartDocumentService(
 
         val smartDocumentId =
             getSmartEditorId(
+                behandlingId = behandlingId,
                 dokumentId = dokumentId,
                 readOnly = false,
             )
@@ -236,6 +237,7 @@ class SmartDocumentService(
     ): DokumentView {
         val smartEditorId =
             getSmartEditorId(
+                behandlingId = behandlingId,
                 dokumentId = documentId,
                 readOnly = true,
             )
@@ -249,11 +251,13 @@ class SmartDocumentService(
     }
 
     fun getSmartDocumentVersion(
+        behandlingId: UUID,
         documentId: UUID,
         version: Int,
     ): JsonNode {
         val smartEditorId =
             getSmartEditorId(
+                behandlingId = behandlingId,
                 dokumentId = documentId,
                 readOnly = true,
             )
@@ -272,6 +276,7 @@ class SmartDocumentService(
     ): List<SmartDocumentVersionView> {
         val smartEditorId =
             getSmartEditorId(
+                behandlingId = behandlingId,
                 dokumentId = documentId,
                 readOnly = true,
             )
@@ -279,10 +284,15 @@ class SmartDocumentService(
     }
 
     fun createComment(
+        behandlingId: UUID,
         documentId: UUID,
         commentInput: CommentInput,
     ): CommentOutput {
-        val document = dokumentUnderArbeidService.getDokumentUnderArbeid(documentId)
+        val document =
+            dokumentUnderArbeidService.getDokumentUnderArbeidInBehandling(
+                dokumentId = documentId,
+                behandlingId = behandlingId,
+            )
 
         dokumentUnderArbeidService.validateWriteAccessToSmartDocument(
             dokumentId = documentId,
@@ -293,6 +303,7 @@ class SmartDocumentService(
 
         val smartEditorId =
             getSmartEditorId(
+                behandlingId = behandlingId,
                 dokumentId = documentId,
                 readOnly = true,
             )
@@ -329,11 +340,16 @@ class SmartDocumentService(
     }
 
     fun modifyComment(
+        behandlingId: UUID,
         documentId: UUID,
         commentId: UUID,
         modifyCommentInput: ModifyCommentInput,
     ): CommentOutput {
-        val document = dokumentUnderArbeidService.getDokumentUnderArbeid(documentId)
+        val document =
+            dokumentUnderArbeidService.getDokumentUnderArbeidInBehandling(
+                dokumentId = documentId,
+                behandlingId = behandlingId,
+            )
 
         dokumentUnderArbeidService.validateWriteAccessToSmartDocument(
             dokumentId = documentId,
@@ -344,6 +360,7 @@ class SmartDocumentService(
 
         val smartEditorId =
             getSmartEditorId(
+                behandlingId = behandlingId,
                 dokumentId = documentId,
                 readOnly = true,
             )
@@ -384,9 +401,13 @@ class SmartDocumentService(
         return commentOutput
     }
 
-    fun getAllCommentsWithPossibleThreads(documentId: UUID): List<CommentOutput> {
+    fun getAllCommentsWithPossibleThreads(
+        behandlingId: UUID,
+        documentId: UUID,
+    ): List<CommentOutput> {
         val smartEditorId =
             getSmartEditorId(
+                behandlingId = behandlingId,
                 dokumentId = documentId,
                 readOnly = true,
             )
@@ -394,11 +415,16 @@ class SmartDocumentService(
     }
 
     fun replyToComment(
+        behandlingId: UUID,
         documentId: UUID,
         commentId: UUID,
         commentInput: CommentInput,
     ): CommentOutput {
-        val document = dokumentUnderArbeidService.getDokumentUnderArbeid(documentId)
+        val document =
+            dokumentUnderArbeidService.getDokumentUnderArbeidInBehandling(
+                dokumentId = documentId,
+                behandlingId = behandlingId,
+            )
 
         dokumentUnderArbeidService.validateWriteAccessToSmartDocument(
             dokumentId = documentId,
@@ -409,6 +435,7 @@ class SmartDocumentService(
 
         val smartEditorId =
             getSmartEditorId(
+                behandlingId = behandlingId,
                 dokumentId = documentId,
                 readOnly = true,
             )
@@ -450,11 +477,13 @@ class SmartDocumentService(
     }
 
     fun getCommentWithPossibleThreads(
+        behandlingId: UUID,
         documentId: UUID,
         commentId: UUID,
     ): CommentOutput {
         val smartEditorId =
             getSmartEditorId(
+                behandlingId = behandlingId,
                 dokumentId = documentId,
                 readOnly = true,
             )
@@ -466,7 +495,11 @@ class SmartDocumentService(
         documentId: UUID,
         commentId: UUID,
     ) {
-        val document = dokumentUnderArbeidService.getDokumentUnderArbeid(documentId)
+        val document =
+            dokumentUnderArbeidService.getDokumentUnderArbeidInBehandling(
+                dokumentId = documentId,
+                behandlingId = behandlingId,
+            )
 
         dokumentUnderArbeidService.validateWriteAccessToSmartDocument(
             dokumentId = documentId,
@@ -477,6 +510,7 @@ class SmartDocumentService(
 
         val smartEditorId =
             getSmartEditorId(
+                behandlingId = behandlingId,
                 dokumentId = documentId,
                 readOnly = true,
             )
@@ -531,10 +565,15 @@ class SmartDocumentService(
     }
 
     private fun getSmartEditorId(
+        behandlingId: UUID,
         dokumentId: UUID,
         readOnly: Boolean,
     ): UUID {
-        val dokumentUnderArbeid = dokumentUnderArbeidService.getDokumentUnderArbeid(dokumentId)
+        val dokumentUnderArbeid =
+            dokumentUnderArbeidService.getDokumentUnderArbeidInBehandling(
+                dokumentId = dokumentId,
+                behandlingId = behandlingId,
+            )
 
         if (dokumentUnderArbeid !is DokumentUnderArbeidAsSmartdokument) {
             throw RuntimeException("dokument is not smartdokument")
@@ -556,7 +595,11 @@ class SmartDocumentService(
                 behandlingId = behandlingId,
             )
         return dokumentMapper.mapToDokumentView(
-            dokumentUnderArbeid = dokumentUnderArbeidService.getDokumentUnderArbeid(dokumentId),
+            dokumentUnderArbeid =
+                dokumentUnderArbeidService.getDokumentUnderArbeidInBehandling(
+                    dokumentId = dokumentId,
+                    behandlingId = behandlingId,
+                ),
             journalpost = null,
             smartEditorDocument = smartEditorDocument,
             behandling = behandling,
