@@ -124,34 +124,32 @@ class BehandlingAvslutningService(
                 behandling is AnkeITrygderettenbehandlingEtter2027 &&
                     behandling.utfall == null &&
                     behandling.nyAnkebehandlingKA != null -> {
-                    // TODO: Avklar Kant-request ved ny ankebehandling uten utfall.
+                    kantService.deleteSaksdata(behandling = behandling)
                 }
 
                 behandling is GjenopptakITrygderettenbehandlingEtter2027 &&
                     behandling.utfall == null &&
                     behandling.nyGjenopptaksbehandlingKA != null -> {
-                    // TODO: Avklar Kant-request ved ny gjenopptaksbehandling uten utfall.
+                    kantService.deleteSaksdata(behandling = behandling)
                 }
 
                 else -> {
                     kantService.finalizeSaksdata(behandling)
                 }
             }
-        }
-
-        if (behandling is BehandlingWithEventualKantReference) {
+        } else if (behandling is BehandlingWithEventualKantReference) {
             if (behandling.kantReference != null) {
                 when {
                     behandling is AnkeITrygderettenbehandlingFoer2027 &&
                         behandling.utfall == null &&
                         behandling.nyAnkebehandlingKA != null -> {
-                        // TODO: Avklar Kant-request ved ny ankebehandling uten utfall.
+                        kantService.deleteSaksdata(behandling = behandling)
                     }
 
                     behandling is GjenopptakITrygderettenbehandlingFoer2027 &&
                         behandling.utfall == null &&
                         behandling.nyGjenopptaksbehandlingKA != null -> {
-                        // TODO: Avklar Kant-request ved ny gjenopptaksbehandling uten utfall.
+                        kantService.deleteSaksdata(behandling = behandling)
                     }
 
                     else -> {

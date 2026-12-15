@@ -39,6 +39,8 @@ import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.AnkebehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingEtterTrygderettenOpphevet
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualKantReference
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithKantReference
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithMottakDokument
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithVarsletBehandlingstid
 import no.nav.klage.oppgave.domain.behandling.GjenopptaksbehandlingEtter2027
@@ -253,6 +255,12 @@ class AdminService(
             journalpostIdsFromDokumentUnderArbeid = journalpostIdsFromDokumentUnderArbeid,
             journalpostIdsFromMottakDokument = journalpostIdsFromMottakDokument,
         )
+
+        if (behandling is BehandlingWithKantReference) {
+            kantService.deleteSaksdata(behandling = behandling)
+        } else if (behandling is BehandlingWithEventualKantReference && behandling.kantReference != null) {
+            kantService.deleteSaksdata(behandling = behandling)
+        }
 
         applicationEventPublisher.publishEvent(BehandlingDeletedInDevEvent(behandlingId))
     }
