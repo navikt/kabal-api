@@ -1307,9 +1307,7 @@ class BehandlingService(
                     ytelse = behandling.ytelse,
                 )
             behandling.kantReference = newSaksdata.id
-        }
-
-        if (behandling is BehandlingWithEventualKantReference && behandling.kantReference != null) {
+        } else if (behandling is BehandlingWithEventualKantReference && behandling.kantReference != null) {
             kantService.deleteSaksdata(behandling = behandling)
 
             val newSaksdata =

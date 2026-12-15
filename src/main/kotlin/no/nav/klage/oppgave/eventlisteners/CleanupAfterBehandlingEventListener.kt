@@ -5,6 +5,8 @@ import no.nav.klage.oppgave.clients.kaka.KakaApiGateway
 import no.nav.klage.oppgave.clients.klagefssproxy.domain.FeilregistrertInKabalInput
 import no.nav.klage.oppgave.clients.klagenotificationsapi.KlageNotificationsApiClient
 import no.nav.klage.oppgave.domain.behandling.Behandling
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualKantReference
+import no.nav.klage.oppgave.domain.behandling.BehandlingWithKantReference
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithKvalitetsvurdering
 import no.nav.klage.oppgave.domain.events.BehandlingChangedEvent
 import no.nav.klage.oppgave.domain.kafka.BehandlingDetaljer
@@ -19,6 +21,7 @@ import no.nav.klage.oppgave.repositories.KafkaEventRepository
 import no.nav.klage.oppgave.repositories.MeldingRepository
 import no.nav.klage.oppgave.repositories.MergedDocumentRepository
 import no.nav.klage.oppgave.service.BehandlingService
+import no.nav.klage.oppgave.service.KantService
 import no.nav.klage.oppgave.service.KlankeService
 import no.nav.klage.oppgave.util.getLogger
 import org.springframework.beans.factory.annotation.Value
@@ -44,6 +47,7 @@ class CleanupAfterBehandlingEventListener(
     private val mergedDocumentRepository: MergedDocumentRepository,
     private val klageNotificationsApiClient: KlageNotificationsApiClient,
     @Value($$"${SYSTEMBRUKER_IDENT}") private val systembrukerIdent: String,
+    private val kantService: KantService,
 ) {
     companion object {
         @Suppress("JAVA_CLASS_ON_COMPANION")
@@ -91,6 +95,7 @@ class CleanupAfterBehandlingEventListener(
             )
             deleteDokumenterUnderBehandling(behandling)
             deleteFromKaka(behandling)
+            deleteFromKant(behandling)
 
             if (behandling.shouldUpdateInfotrygd()) {
                 logger.debug("Feilregistrering av behandling skal registreres i Infotrygd.")
@@ -189,6 +194,13 @@ class CleanupAfterBehandlingEventListener(
             behandling.kakaKvalitetsvurderingId = null
             behandlingRepository.save(behandling)
         }
-        // TODO: Figure out what to do with Kant cases
+    }
+
+    private fun deleteFromKant(behandling: Behandling) {
+        if (behandling is BehandlingWithKantReference) {
+            kantService.deleteSaksdata(behandling = behandling)
+        } else if (behandling is BehandlingWithEventualKantReference && behandling.kantReference != null) {
+            kantService.deleteSaksdata(behandling = behandling)
+        }
     }
 }
