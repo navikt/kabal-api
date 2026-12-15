@@ -4,6 +4,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import no.nav.klage.oppgave.api.controller.BehandlingController
+import no.nav.klage.oppgave.api.view.TrygderettenSaksnummerEditedView
 import no.nav.klage.oppgave.api.view.TrygderettenSaksnummerInput
 import no.nav.klage.oppgave.service.BehandlingService
 import no.nav.klage.oppgave.service.InnloggetSaksbehandlerService
@@ -21,7 +22,7 @@ class BehandlingTrygderettenSaksnummerControllerTest {
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = ["2026123"])
-    fun `setter route accepts a number or null and returns modified`(saksnummer: String?) {
+    fun `setter route accepts a number or null and returns modified and duplicate flag`(saksnummer: String?) {
         val service = mockk<BehandlingService>()
         val innloggetSaksbehandlerService = mockk<InnloggetSaksbehandlerService>()
         val behandlingId = UUID.randomUUID()
@@ -33,7 +34,7 @@ class BehandlingTrygderettenSaksnummerControllerTest {
                 trygderettenSaksnummer = saksnummer,
                 utfoerendeSaksbehandlerIdent = "TEST",
             )
-        } returns modified
+        } returns TrygderettenSaksnummerEditedView(modified = modified, trygderettenSaksnummerIsDuplicate = saksnummer != null)
         val mockMvc =
             MockMvcBuilders
                 .standaloneSetup(
@@ -50,6 +51,7 @@ class BehandlingTrygderettenSaksnummerControllerTest {
             }.andExpect {
                 status { isOk() }
                 jsonPath("$.modified") { value(modified.toString()) }
+                jsonPath("$.trygderettenSaksnummerIsDuplicate") { value(saksnummer != null) }
             }
         verify(exactly = 1) {
             service.setTrygderettenSaksnummer(
