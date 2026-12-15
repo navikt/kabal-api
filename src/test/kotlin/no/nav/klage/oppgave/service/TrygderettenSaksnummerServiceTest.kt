@@ -11,6 +11,7 @@ import no.nav.klage.kodeverk.Type
 import no.nav.klage.kodeverk.Utfall
 import no.nav.klage.kodeverk.hjemmel.Registreringshjemmel
 import no.nav.klage.kodeverk.ytelse.Ytelse
+import no.nav.klage.oppgave.api.view.TrygderettenSaksnummerEditedView
 import no.nav.klage.oppgave.clients.kaka.KakaApiGateway
 import no.nav.klage.oppgave.clients.klagenotificationsapi.KlageNotificationsApiClient
 import no.nav.klage.oppgave.domain.behandling.AnkeITrygderettenbehandlingFoer2027
@@ -81,7 +82,7 @@ class TrygderettenSaksnummerServiceTest {
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = ["20260", "not-a-number", "", " ", " 2026123 ", "2026123"])
-    fun `setter saves incoming value as supplied without searching for duplicates`(saksnummer: String?) {
+    fun `setter saves incoming value as supplied and reports duplicates without rejecting them`(saksnummer: String?) {
         behandlingerWithTrygerettenSaksnummer().forEach { behandling ->
             prepare(behandling)
             (behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer = "2026001"
@@ -99,7 +100,7 @@ class TrygderettenSaksnummerServiceTest {
                 kantService.updateSaksdata(any<BehandlingWithEventualKantReference>())
             } returns Unit
 
-            val modified =
+            val result =
                 service.setTrygderettenSaksnummer(
                     behandlingId = behandling.id,
                     trygderettenSaksnummer = saksnummer,
@@ -108,7 +109,8 @@ class TrygderettenSaksnummerServiceTest {
 
             assertThat((behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer)
                 .isEqualTo(saksnummer)
-            assertThat(modified).isEqualTo(behandling.modified).isAfter(BASELINE)
+            assertThat(result.modified).isEqualTo(behandling.modified).isAfter(BASELINE)
+            assertThat(result.trygderettenSaksnummerIsDuplicate).isEqualTo(saksnummer == "2026123")
             verify(exactly = 1) {
                 tilgangService.verifyLoggedInUsersAccessToPersongalleriInBehandling(behandling)
                 tilgangService.verifyInnloggetSaksbehandlersSkrivetilgang(behandling)
@@ -121,7 +123,7 @@ class TrygderettenSaksnummerServiceTest {
             }
             verify(exactly = 0) {
                 repository.findIdsByTrygderettenSaksnummerAndFeilregistreringIsNull(
-                    trygderettenSaksnummer = any(),
+                    trygderettenSaksnummer = match { it.isBlank() },
                 )
             }
         }
@@ -237,7 +239,7 @@ class TrygderettenSaksnummerServiceTest {
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = ["2026123", "legacy-invalid-number"])
-    fun `unchanged number returns existing modified without validation or duplicate search`(saksnummer: String?) {
+    fun `unchanged number returns existing modified without validation or event`(saksnummer: String?) {
         val behandling = behandlingerWithTrygerettenSaksnummer().first()
         prepare(behandling)
         (behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer = saksnummer
@@ -248,11 +250,31 @@ class TrygderettenSaksnummerServiceTest {
                 trygderettenSaksnummer = saksnummer,
                 utfoerendeSaksbehandlerIdent = "TEST",
             ),
-        ).isEqualTo(BASELINE)
+        ).isEqualTo(TrygderettenSaksnummerEditedView(modified = BASELINE, trygderettenSaksnummerIsDuplicate = false))
         verify(exactly = 0) {
+            publisher.publishEvent(any<BehandlingChangedEvent>())
+        }
+    }
+
+    @Test
+    fun `unchanged number still reports duplicate`() {
+        val behandling = behandlingerWithTrygerettenSaksnummer().first()
+        prepare(behandling)
+        (behandling as BehandlingWithEventualTrygderettenSaksnummer).trygderettenSaksnummer = "2026123"
+        every {
             repository.findIdsByTrygderettenSaksnummerAndFeilregistreringIsNull(
-                trygderettenSaksnummer = any(),
+                trygderettenSaksnummer = "2026123",
             )
+        } returns listOf(behandling.id, UUID.randomUUID())
+
+        assertThat(
+            service.setTrygderettenSaksnummer(
+                behandlingId = behandling.id,
+                trygderettenSaksnummer = "2026123",
+                utfoerendeSaksbehandlerIdent = "TEST",
+            ),
+        ).isEqualTo(TrygderettenSaksnummerEditedView(modified = BASELINE, trygderettenSaksnummerIsDuplicate = true))
+        verify(exactly = 0) {
             publisher.publishEvent(any<BehandlingChangedEvent>())
         }
     }
@@ -293,9 +315,9 @@ class TrygderettenSaksnummerServiceTest {
                 )
             }
         }
-        verify(exactly = 4) {
+        verify(exactly = 0) {
             repository.findIdsByTrygderettenSaksnummerAndFeilregistreringIsNull(
-                trygderettenSaksnummer = "2026123",
+                trygderettenSaksnummer = any(),
             )
         }
     }
@@ -336,7 +358,7 @@ class TrygderettenSaksnummerServiceTest {
     }
 
     @Test
-    fun `ordinary and opphevet finalize validation reject duplicate numbers on both trygderettenSaksnummer types`() {
+    fun `ordinary and opphevet finalize validation allow duplicate numbers on both trygderettenSaksnummer types`() {
         behandlingerWithTrygerettenSaksnummer().forEach { behandling ->
             prepare(behandling)
             prepareForFinalize(behandling)
@@ -348,23 +370,9 @@ class TrygderettenSaksnummerServiceTest {
             } returns listOf(behandling.id, UUID.randomUUID())
 
             listOf(false, true).forEach { opphevet ->
-                val exception =
-                    assertThrows<SectionedValidationErrorWithDetailsException> {
-                        service.validateBehandlingBeforeFinalize(
-                            behandlingId = behandling.id,
-                            nyBehandlingEtterTROpphevet = opphevet,
-                        )
-                    }
-
-                assertThat(exception.sections.single().section).isEqualTo("behandling")
-                val property =
-                    exception.sections
-                        .single()
-                        .properties
-                        .single()
-                assertThat(property.field).isEqualTo("trygderettenSaksnummer")
-                assertThat(property.reason).isEqualTo(
-                    "Saksnummeret i Trygderetten er allerede registrert på en annen behandling.",
+                service.validateBehandlingBeforeFinalize(
+                    behandlingId = behandling.id,
+                    nyBehandlingEtterTROpphevet = opphevet,
                 )
             }
         }

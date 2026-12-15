@@ -39,6 +39,7 @@ import no.nav.klage.oppgave.api.view.Rols
 import no.nav.klage.oppgave.api.view.SaksbehandlerView
 import no.nav.klage.oppgave.api.view.SaksbehandlerViewWrapped
 import no.nav.klage.oppgave.api.view.SattPaaVentInput
+import no.nav.klage.oppgave.api.view.TrygderettenSaksnummerEditedView
 import no.nav.klage.oppgave.api.view.UtfallEditedView
 import no.nav.klage.oppgave.api.view.WithPrevious
 import no.nav.klage.oppgave.api.view.kabin.CompletedBehandling
@@ -547,10 +548,6 @@ class BehandlingService(
 
                     !TrygderettenSaksnummer.isValid(saksnummer) -> {
                         "Saksnummeret i Trygderetten er ugyldig. Bruk årstall etterfulgt av et løpenummer større enn null."
-                    }
-
-                    trygderettenSaksnummerIsDuplicate(trygderettenSaksnummer = saksnummer, excludeBehandlingId = behandling.id) -> {
-                        "Saksnummeret i Trygderetten er allerede registrert på en annen behandling."
                     }
 
                     else -> {
@@ -1700,7 +1697,7 @@ class BehandlingService(
         behandlingId: UUID,
         trygderettenSaksnummer: String?,
         utfoerendeSaksbehandlerIdent: String,
-    ): LocalDateTime {
+    ): TrygderettenSaksnummerEditedView {
         val behandling =
             getBehandlingForUpdate(
                 behandlingId = behandlingId,
@@ -1710,8 +1707,20 @@ class BehandlingService(
         if (behandling !is BehandlingWithEventualTrygderettenSaksnummer) {
             throw IllegalOperation("Dette feltet kan bare settes i behandlinger med valgfritt saksnummer i Trygderetten")
         }
+
+        // Duplicates are allowed; the client only gets a warning.
+        val isDuplicate =
+            !trygderettenSaksnummer.isNullOrBlank() &&
+                trygderettenSaksnummerIsDuplicate(
+                    trygderettenSaksnummer = trygderettenSaksnummer,
+                    excludeBehandlingId = behandling.id,
+                )
+
         if (trygderettenSaksnummer == behandling.trygderettenSaksnummer) {
-            return behandling.modified
+            return TrygderettenSaksnummerEditedView(
+                modified = behandling.modified,
+                trygderettenSaksnummerIsDuplicate = isDuplicate,
+            )
         }
         val event =
             behandling.setTrygderettenSaksnummer(
@@ -1732,7 +1741,10 @@ class BehandlingService(
         if (event != null) {
             applicationEventPublisher.publishEvent(event)
         }
-        return behandling.modified
+        return TrygderettenSaksnummerEditedView(
+            modified = behandling.modified,
+            trygderettenSaksnummerIsDuplicate = isDuplicate,
+        )
     }
 
     fun setKjennelseMottatt(

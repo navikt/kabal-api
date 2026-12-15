@@ -29,6 +29,7 @@ import no.nav.klage.oppgave.api.view.Rols
 import no.nav.klage.oppgave.api.view.SattPaaVentInput
 import no.nav.klage.oppgave.api.view.TilbakekrevingInput
 import no.nav.klage.oppgave.api.view.TildelingEvent
+import no.nav.klage.oppgave.api.view.TrygderettenSaksnummerEditedView
 import no.nav.klage.oppgave.api.view.TrygderettenSaksnummerInput
 import no.nav.klage.oppgave.api.view.UrlView
 import no.nav.klage.oppgave.api.view.UtfallEditedView
@@ -204,7 +205,7 @@ class BehandlingController(
     fun setTrygderettenSaksnummer(
         @PathVariable("behandlingId") behandlingId: UUID,
         @RequestBody input: TrygderettenSaksnummerInput,
-    ): BehandlingEditedView {
+    ): TrygderettenSaksnummerEditedView {
         logBehandlingMethodDetails(
             methodName = ::setTrygderettenSaksnummer.name,
             innloggetIdent = innloggetSaksbehandlerService.getInnloggetIdent(),
@@ -212,14 +213,11 @@ class BehandlingController(
             logger = logger,
         )
 
-        val modified =
-            behandlingService.setTrygderettenSaksnummer(
-                behandlingId = behandlingId,
-                trygderettenSaksnummer = input.trygderettenSaksnummer,
-                utfoerendeSaksbehandlerIdent = innloggetSaksbehandlerService.getInnloggetIdent(),
-            )
-
-        return BehandlingEditedView(modified = modified)
+        return behandlingService.setTrygderettenSaksnummer(
+            behandlingId = behandlingId,
+            trygderettenSaksnummer = input.trygderettenSaksnummer,
+            utfoerendeSaksbehandlerIdent = innloggetSaksbehandlerService.getInnloggetIdent(),
+        )
     }
 
     @PutMapping("/{behandlingId}/kjennelsemottatt")
