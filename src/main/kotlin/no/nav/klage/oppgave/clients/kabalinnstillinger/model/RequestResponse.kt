@@ -47,6 +47,12 @@ data class TildelteYtelserResponse(
     val ytelseIdList: List<String>,
 )
 
+@JsonIgnoreProperties(ignoreUnknown = true)
+data class InnstillingerResponse(
+    val hjemler: List<String>,
+    val ytelser: List<String>,
+)
+
 data class HjemmelKonfigurasjon(
     val hjemmelIds: Set<String>,
 )

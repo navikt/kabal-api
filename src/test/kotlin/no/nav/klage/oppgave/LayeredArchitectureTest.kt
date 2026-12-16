@@ -19,6 +19,7 @@ class LayeredArchitectureTest {
                 "no.nav.klage.dokument.api.controller..",
                 "no.nav.klage.innsyn.api.controller..",
                 "no.nav.klage.kaptein.api.controller..",
+                "no.nav.klage.search.api.controller..",
             ).layer("ApiMappers")
             .definedBy("no.nav.klage.oppgave.api.mapper..", "no.nav.klage.dokument.api.mapper..")
             .layer(
@@ -28,6 +29,7 @@ class LayeredArchitectureTest {
                 "no.nav.klage.dokument.api.view..",
                 "no.nav.klage.innsyn.api.view..",
                 "no.nav.klage.kaptein.api.view..",
+                "no.nav.klage.search.api.view..",
             ).layer(
                 "Services",
             ).definedBy(
@@ -35,9 +37,13 @@ class LayeredArchitectureTest {
                 "no.nav.klage.dokument.service..",
                 "no.nav.klage.innsyn.service..",
                 "no.nav.klage.kaptein.service..",
+                "no.nav.klage.search.service..",
             ).layer("Repositories")
-            .definedBy("no.nav.klage.oppgave.repositories..", "no.nav.klage.dokument.repositories..")
-            .layer("Clients")
+            .definedBy(
+                "no.nav.klage.oppgave.repositories..",
+                "no.nav.klage.dokument.repositories..",
+                "no.nav.klage.search.repositories..",
+            ).layer("Clients")
             .definedBy("no.nav.klage.oppgave.clients..", "no.nav.klage.dokument.clients..")
             .layer("Config")
             .definedBy("no.nav.klage.oppgave.config..", "no.nav.klage.dokument.config..")

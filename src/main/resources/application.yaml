@@ -143,3 +143,6 @@ INNSYNSBEGJAERING_TEMPLATE_ID: svar-på-innsynsbegjæring
 ORGANISASJONSNUMMER_TRYGDERETTEN: 974761084
 
 CLAM_AV_URL: http://clamav.nais-system/api/v2/scan
+
+# Same dates as in kabal-search. After this date the default oppgave types no longer include the old anke and gjenopptak types.
+LAST_DATE_FOR_OLD_DEFAULT_TYPES: 2026-12-31

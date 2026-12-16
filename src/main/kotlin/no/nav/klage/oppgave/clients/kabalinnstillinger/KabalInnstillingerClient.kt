@@ -2,6 +2,7 @@ package no.nav.klage.oppgave.clients.kabalinnstillinger
 
 import no.nav.klage.kodeverk.ytelse.Ytelse
 import no.nav.klage.oppgave.clients.kabalinnstillinger.model.HjemmelKonfigurasjon
+import no.nav.klage.oppgave.clients.kabalinnstillinger.model.InnstillingerResponse
 import no.nav.klage.oppgave.clients.kabalinnstillinger.model.Medunderskrivere
 import no.nav.klage.oppgave.clients.kabalinnstillinger.model.MedunderskrivereInput
 import no.nav.klage.oppgave.clients.kabalinnstillinger.model.SakInput
@@ -47,6 +48,27 @@ class KabalInnstillingerClient(
                 )
             }.bodyToMono<TildelteYtelserResponse>()
             .block() ?: throw RuntimeException("Could not get tildelte ytelser for enhet $enhet")
+    }
+
+    /** Uses the caller's OBO token, so it can only return the logged-in saksbehandler's own settings. */
+    @Retryable
+    fun getInnloggetSaksbehandlersInnstillinger(): InnstillingerResponse {
+        logger.debug("Getting innstillinger for innlogget saksbehandler in kabal-innstillinger")
+        return kabalInnstillingerWebClient
+            .get()
+            .uri { it.path("/me/innstillinger").build() }
+            .header(
+                HttpHeaders.AUTHORIZATION,
+                "Bearer ${tokenUtil.getUserAccessTokenWithKabalInnstillingerScope()}",
+            ).retrieve()
+            .onStatus(HttpStatusCode::isError) { response ->
+                logErrorResponse(
+                    response = response,
+                    functionName = ::getInnloggetSaksbehandlersInnstillinger.name,
+                    classLogger = logger,
+                )
+            }.bodyToMono<InnstillingerResponse>()
+            .block() ?: throw RuntimeException("Could not get innstillinger for innlogget saksbehandler")
     }
 
     @Retryable
