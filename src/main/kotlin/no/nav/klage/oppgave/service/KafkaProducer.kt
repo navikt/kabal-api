@@ -22,14 +22,16 @@ class KafkaProducer(
         topic: String,
     ) {
         logger.debug("Sending to Kafka topic: {}", topic)
-        runCatching {
+        try {
             aivenKafkaTemplate.send(topic, klagebehandlingId.toString(), json).get()
             logger.debug("Payload sent to Kafka.")
-        }.onFailure {
-            val errorMessage =
-                "Could not send payload to Kafka. Check team-logs for more information."
-            logger.error(errorMessage)
-            teamLogger.error("Could not send payload to Kafka", it)
+        } catch (e: Exception) {
+            if (e is InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+            logger.error("Could not send payload to Kafka. Check team-logs for more information.")
+            teamLogger.error("Could not send payload to Kafka", e)
+            throw e
         }
     }
 }
