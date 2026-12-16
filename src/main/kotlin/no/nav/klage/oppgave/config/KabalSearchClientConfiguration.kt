@@ -5,6 +5,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.web.reactive.function.client.WebClient
 
+// TODO(kabal-search-sammenligning): slett hele filen når sammenligningen ikke trengs lenger.
 @Configuration
 class KabalSearchClientConfiguration(
     private val webClientBuilder: WebClient.Builder,

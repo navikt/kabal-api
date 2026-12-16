@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController
 @Tag(name = "kabal-api-search")
 class SearchOppgaverController(
     private val ledigeOppgaverService: LedigeOppgaverService,
+    // TODO(kabal-search-sammenligning): fjern, sammen med kallet i getLedigeOppgaver.
     private val ledigeOppgaverComparisonService: LedigeOppgaverComparisonService,
     private val tokenUtil: TokenUtil,
 ) {
@@ -44,6 +45,7 @@ class SearchOppgaverController(
             logger = logger,
         )
 
+        // TODO(kabal-search-sammenligning): erstatt de tre linjene med return ledigeOppgaverService.getLedigeOppgaverForInnloggetSaksbehandler(queryParams).
         val search = ledigeOppgaverService.searchLedigeOppgaver(queryParams)
         ledigeOppgaverComparisonService.compareWithKabalSearch(queryParams = queryParams, search = search)
         return search.response

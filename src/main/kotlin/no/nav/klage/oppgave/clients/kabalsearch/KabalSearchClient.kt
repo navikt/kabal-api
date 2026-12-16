@@ -12,6 +12,7 @@ import org.springframework.web.util.UriBuilder
 import java.time.Duration
 import java.time.LocalDate
 
+// TODO(kabal-search-sammenligning): slett hele filen når sammenligningen ikke trengs lenger.
 data class KabalSearchLedigeOppgaverQuery(
     val typer: List<String>,
     val ytelser: List<String>,

@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import java.util.UUID
 
+// TODO(kabal-search-sammenligning): slett hele filen når sammenligningen ikke trengs lenger.
 data class LedigeOppgaverComparison(
     val result: String,
     /** Why kabal-api left out each behandling, for the first [LedigeOppgaverComparisonService.MAX_EXPLAINED_BEHANDLINGER]. */
@@ -73,16 +74,7 @@ class LedigeOppgaverComparisonService(
                 logger.debug("Ledige oppgaver er like i kabal-api og kabal-search ({} treff)", kabalApiIds.size)
                 return LedigeOppgaverComparison(result = "lik")
             }
-            val firstDifference = kabalApiIds.indices.first { kabalApiIds[it] != kabalSearchIds[it] }
-            logger.warn(
-                "Ledige oppgaver har samme treff, men ulik rekkefølge. Sortering {} {}. Første avvik på plass {}: kabal-api {}, kabal-search {}",
-                queryParams.sortering,
-                queryParams.rekkefoelge,
-                firstDifference,
-                kabalApiIds[firstDifference],
-                kabalSearchIds[firstDifference],
-            )
-            return LedigeOppgaverComparison(result = "ulik_rekkefoelge")
+            return compareOrder(queryParams = queryParams, search = search, kabalApiIds = kabalApiIds, kabalSearchIds = kabalSearchIds)
         }
 
         logger.warn(
@@ -99,6 +91,43 @@ class LedigeOppgaverComparisonService(
                 onlyInKabalApi = explainOnlyInKabalApi(ids = onlyInKabalApi.take(MAX_EXPLAINED_BEHANDLINGER)),
             )
         }
+    }
+
+    /**
+     * Same hits in another order. kabal-search has no tie-breaker, so behandlinger with the same sort value
+     * can come in any order there. That only counts as a real difference when the sort values differ at a position.
+     */
+    private fun compareOrder(
+        queryParams: LedigeOppgaverQueryParams,
+        search: LedigeOppgaverSearch,
+        kabalApiIds: List<UUID>,
+        kabalSearchIds: List<UUID>,
+    ): LedigeOppgaverComparison {
+        val sortValues = timed("sammenligning") { oppgaveSearchRepository.findSortValues(ids = kabalApiIds, sortField = search.sortField) }
+        val firstDifference = kabalApiIds.indices.firstOrNull { sortValues[kabalApiIds[it]] != sortValues[kabalSearchIds[it]] }
+
+        if (firstDifference == null) {
+            logger.debug(
+                "Ledige oppgaver har samme treff og samme sortering, men ulik rekkefølge blant like verdier av {} ({} treff)",
+                search.sortField,
+                kabalApiIds.size,
+            )
+            return LedigeOppgaverComparison(result = "lik_ved_like_verdier")
+        }
+
+        val kabalApiId = kabalApiIds[firstDifference]
+        val kabalSearchId = kabalSearchIds[firstDifference]
+        logger.warn(
+            "Ledige oppgaver har samme treff, men ulik rekkefølge. Sortering {} {}. Første avvik på plass {}: kabal-api {} ({}), kabal-search {} ({})",
+            queryParams.sortering,
+            queryParams.rekkefoelge,
+            firstDifference,
+            kabalApiId,
+            sortValues[kabalApiId],
+            kabalSearchId,
+            sortValues[kabalSearchId],
+        )
+        return LedigeOppgaverComparison(result = "ulik_rekkefoelge")
     }
 
     /** Names every kabal-api criterion the behandling fails. One query per criterion for the whole sample. */

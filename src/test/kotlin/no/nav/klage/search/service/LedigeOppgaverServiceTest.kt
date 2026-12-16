@@ -445,6 +445,7 @@ class LedigeOppgaverServiceTest : PostgresIntegrationTestBase() {
         }
     }
 
+    // TODO(kabal-search-sammenligning): slett hele klassen.
     @Nested
     inner class ComparisonWithKabalSearch {
         private val kabalSearchClient = mockk<KabalSearchClient>()
@@ -477,6 +478,15 @@ class LedigeOppgaverServiceTest : PostgresIntegrationTestBase() {
             givenKabalSearchReturns(second.id, first.id)
 
             assertThat(compare().result).isEqualTo("ulik_rekkefoelge")
+        }
+
+        @Test
+        fun `another order among equal sort values is lik_ved_like_verdier`() {
+            insertKlagebehandling(frist = LocalDate.of(2026, 1, 1))
+            insertKlagebehandling(frist = LocalDate.of(2026, 1, 1))
+            givenKabalSearchReturns(*ledigeIds().reversed().toTypedArray())
+
+            assertThat(compare().result).isEqualTo("lik_ved_like_verdier")
         }
 
         @Test

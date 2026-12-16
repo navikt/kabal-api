@@ -73,7 +73,11 @@ class OppgaveSearchRepository(
         return entityManager.createQuery(query).singleResult
     }
 
-    /** The subset of [ids] that matches [specification]. */
+    /**
+     * The subset of [ids] that matches [specification].
+     *
+     * TODO(kabal-search-sammenligning): fjern findMatchingIds, findModified og findSortValues. Bare sammenligningen bruker dem.
+     */
     fun findMatchingIds(
         specification: Specification<Behandling>,
         ids: Collection<UUID>,
@@ -103,6 +107,23 @@ class OppgaveSearchRepository(
         val modifiedPath = root.get<LocalDateTime>(Behandling::modified.name)
         query.multiselect(idPath, modifiedPath).where(idPath.`in`(ids))
         return entityManager.createQuery(query).resultList.associate { it.get(idPath) to it.get(modifiedPath) }
+    }
+
+    /** The value each behandling is sorted on, null when missing. Behandlinger that do not exist are left out. */
+    fun findSortValues(
+        ids: Collection<UUID>,
+        sortField: SortField,
+    ): Map<UUID, Any?> {
+        if (ids.isEmpty()) {
+            return emptyMap()
+        }
+        val builder = entityManager.criteriaBuilder
+        val query = builder.createTupleQuery()
+        val root = query.from(Behandling::class.java)
+        val idPath = root.get<UUID>(Behandling::id.name)
+        val sortExpression = root.sortExpression(builder = builder, sortField = sortField)
+        query.multiselect(idPath, sortExpression).where(idPath.`in`(ids))
+        return entityManager.createQuery(query).resultList.associate { it.get(idPath) to it.get(sortExpression) }
     }
 
     /** Missing values sort last in both directions, as in OpenSearch. */

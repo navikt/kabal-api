@@ -37,10 +37,13 @@ import org.springframework.data.jpa.domain.Specification
 import org.springframework.stereotype.Service
 import java.time.LocalDate
 
+// TODO(kabal-search-sammenligning): criteria, emptyBecauseOfInnstillinger og sortField trengs bare til sammenligningen.
+// Uten den kan searchLedigeOppgaver returnere BehandlingerListResponse direkte.
 data class LedigeOppgaverSearch(
     val response: BehandlingerListResponse,
     val criteria: Map<String, Specification<Behandling>>,
     val emptyBecauseOfInnstillinger: Boolean,
+    val sortField: SortField,
 )
 
 /**
@@ -91,6 +94,7 @@ class LedigeOppgaverService(
             val innstillinger = timed("innstillinger") { kabalInnstillingerClient.getInnloggetSaksbehandlersInnstillinger() }
             val accessRights = timed("grupper") { getAccessRightsForInnloggetSaksbehandler() }
 
+            val sortField = queryParams.sortering.toSortField()
             val ytelseIds = queryParams.ytelser.restrictTo(innstillinger.ytelser)
             val hjemmelIds = queryParams.hjemler.restrictTo(innstillinger.hjemler)
 
@@ -100,6 +104,7 @@ class LedigeOppgaverService(
                     response = BehandlingerListResponse(antallTreffTotalt = 0, behandlinger = emptyList()),
                     criteria = emptyMap(),
                     emptyBecauseOfInnstillinger = true,
+                    sortField = sortField,
                 )
             }
 
@@ -117,7 +122,7 @@ class LedigeOppgaverService(
                 timed("sql") {
                     oppgaveSearchRepository.findIds(
                         specification = specification,
-                        sortField = queryParams.sortering.toSortField(),
+                        sortField = sortField,
                         sortOrder = toSortOrder(sortering = queryParams.sortering, rekkefoelge = queryParams.rekkefoelge),
                         limit = MAX_RESULTS,
                     )
@@ -141,12 +146,17 @@ class LedigeOppgaverService(
                             "tilgang" to beVisibleFor(accessRights),
                         ),
                 emptyBecauseOfInnstillinger = false,
+                sortField = sortField,
             )
         }
 
     fun shouldUseNewDefaultTypes(): Boolean = LocalDate.now().isAfter(lastDateForOldDefaultTypes)
 
-    /** Named, so a missing behandling can be explained criterion by criterion. */
+    /**
+     * Named, so a missing behandling can be explained criterion by criterion.
+     *
+     * TODO(kabal-search-sammenligning): navnene trengs bare for å forklare avvik. Kan bli en liste, men gjør ingen skade.
+     */
     private fun ledigeOppgaverCriteria(
         queryParams: LedigeOppgaverQueryParams,
         ytelser: List<Ytelse>,
