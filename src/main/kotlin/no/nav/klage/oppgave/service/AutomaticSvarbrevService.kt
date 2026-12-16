@@ -307,14 +307,14 @@ class AutomaticSvarbrevService(
 
             if (documentWillGoToCentralPrint(forceCentralPrint = forceCentralPrint, localPrint = markLocalPrint, part = part)) {
                 if (receiver.overriddenAddress == null && part.address == null) {
-                    return "Mottaker ${part.name} mangler adresse i input og i PDL."
+                    return "Mottaker mangler adresse i input og i PDL."
                 }
             }
 
             when (part.type!!) {
                 BehandlingDetaljerView.IdType.FNR -> {
                     if (part.statusList.any { it.status == BehandlingDetaljerView.PartStatus.Status.DEAD }) {
-                        return "Mottaker ${part.name} er død, velg en annen mottaker."
+                        return "Mottaker er død, velg en annen mottaker."
                     }
                 }
 
