@@ -37,6 +37,12 @@ import org.springframework.data.jpa.domain.Specification
 import org.springframework.stereotype.Service
 import java.time.LocalDate
 
+data class LedigeOppgaverSearch(
+    val response: BehandlingerListResponse,
+    val criteria: Map<String, Specification<Behandling>>,
+    val emptyBecauseOfInnstillinger: Boolean,
+)
+
 /**
  * Ledige oppgaver straight from the kabal-api database, as a replacement for the kabal-search endpoint.
  * Durations per step are published as the timer search.ledige_oppgaver with the tag steg.
@@ -77,6 +83,10 @@ class LedigeOppgaverService(
             .register(meterRegistry)
 
     fun getLedigeOppgaverForInnloggetSaksbehandler(queryParams: LedigeOppgaverQueryParams): BehandlingerListResponse =
+        searchLedigeOppgaver(queryParams).response
+
+    /** The response, and the criteria behind it so a caller can explain why a behandling is not included. */
+    fun searchLedigeOppgaver(queryParams: LedigeOppgaverQueryParams): LedigeOppgaverSearch =
         timed("totalt") {
             val innstillinger = timed("innstillinger") { kabalInnstillingerClient.getInnloggetSaksbehandlersInnstillinger() }
             val accessRights = timed("grupper") { getAccessRightsForInnloggetSaksbehandler() }
@@ -86,16 +96,21 @@ class LedigeOppgaverService(
 
             if (ytelseIds.isEmpty() || hjemmelIds.isEmpty()) {
                 hitsSummary.record(0.0)
-                return@timed BehandlingerListResponse(antallTreffTotalt = 0, behandlinger = emptyList())
+                return@timed LedigeOppgaverSearch(
+                    response = BehandlingerListResponse(antallTreffTotalt = 0, behandlinger = emptyList()),
+                    criteria = emptyMap(),
+                    emptyBecauseOfInnstillinger = true,
+                )
             }
 
-            val baseSpecification =
-                ledigeOppgaverSpecification(
+            val baseCriteria =
+                ledigeOppgaverCriteria(
                     queryParams = queryParams,
                     ytelser = ytelseIds.mapNotNull { id -> Ytelse.entries.find { it.id == id } },
                     hjemler = hjemmelIds.mapNotNull { id -> Hjemmel.entries.find { it.id == id } },
                     allowedHjemler = innstillinger.hjemler.mapNotNull { id -> Hjemmel.entries.find { it.id == id } },
                 )
+            val baseSpecification = Specification.allOf(baseCriteria.values)
             val specification = baseSpecification.and(beVisibleFor(accessRights))
 
             val ids =
@@ -117,17 +132,27 @@ class LedigeOppgaverService(
             timed("mangler_beskyttelse") { reportMissingPersonProtection(baseSpecification) }
 
             hitsSummary.record(total.toDouble())
-            BehandlingerListResponse(antallTreffTotalt = total, behandlinger = ids)
+            LedigeOppgaverSearch(
+                response = BehandlingerListResponse(antallTreffTotalt = total, behandlinger = ids),
+                criteria =
+                    baseCriteria +
+                        mapOf(
+                            "har person_protection" to Specification.not(haveMissingPersonProtection()),
+                            "tilgang" to beVisibleFor(accessRights),
+                        ),
+                emptyBecauseOfInnstillinger = false,
+            )
         }
 
     fun shouldUseNewDefaultTypes(): Boolean = LocalDate.now().isAfter(lastDateForOldDefaultTypes)
 
-    private fun ledigeOppgaverSpecification(
+    /** Named, so a missing behandling can be explained criterion by criterion. */
+    private fun ledigeOppgaverCriteria(
         queryParams: LedigeOppgaverQueryParams,
         ytelser: List<Ytelse>,
         hjemler: List<Hjemmel>,
         allowedHjemler: List<Hjemmel>,
-    ): Specification<Behandling> {
+    ): Map<String, Specification<Behandling>> {
         val typer =
             if (queryParams.typer.isEmpty()) {
                 getDefaultSearchTypes()
@@ -138,22 +163,24 @@ class LedigeOppgaverService(
         val openFrom = today.minusDays(DAYS_IN_OPEN_RANGE)
         val openTo = today.plusDays(DAYS_IN_OPEN_RANGE)
 
-        return Specification.allOf(
-            Specification.not(beAvsluttetAvSaksbehandler()),
-            Specification.not(beTildeltSaksbehandler()),
-            Specification.not(beFeilregistrert()),
-            haveTypeIn(typer),
-            haveYtelseIn(ytelser),
-            haveAnyHjemmelIn(hjemler),
-            haveOnlyHjemlerIn(allowedHjemler),
-            haveFristBetween(
-                fristFom = queryParams.fristFrom ?: openFrom,
-                fristTom = queryParams.fristTo ?: openTo,
-            ),
-            haveVarsletFristBetween(
-                varsletFristFom = queryParams.varsletFristFrom ?: openFrom,
-                varsletFristTom = queryParams.varsletFristTo ?: openTo,
-            ),
+        return linkedMapOf(
+            "ikke avsluttet av saksbehandler" to Specification.not(beAvsluttetAvSaksbehandler()),
+            "ikke tildelt" to Specification.not(beTildeltSaksbehandler()),
+            "ikke feilregistrert" to Specification.not(beFeilregistrert()),
+            "type" to haveTypeIn(typer),
+            "ytelse" to haveYtelseIn(ytelser),
+            "valgt hjemmel" to haveAnyHjemmelIn(hjemler),
+            "bare hjemler fra innstillinger" to haveOnlyHjemlerIn(allowedHjemler),
+            "frist" to
+                haveFristBetween(
+                    fristFom = queryParams.fristFrom ?: openFrom,
+                    fristTom = queryParams.fristTo ?: openTo,
+                ),
+            "varslet frist" to
+                haveVarsletFristBetween(
+                    varsletFristFom = queryParams.varsletFristFrom ?: openFrom,
+                    varsletFristTom = queryParams.varsletFristTo ?: openTo,
+                ),
         )
     }
 

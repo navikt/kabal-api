@@ -73,6 +73,38 @@ class OppgaveSearchRepository(
         return entityManager.createQuery(query).singleResult
     }
 
+    /** The subset of [ids] that matches [specification]. */
+    fun findMatchingIds(
+        specification: Specification<Behandling>,
+        ids: Collection<UUID>,
+    ): Set<UUID> {
+        if (ids.isEmpty()) {
+            return emptySet()
+        }
+        val builder = entityManager.criteriaBuilder
+        val query = builder.createQuery(UUID::class.java)
+        val root = query.from(Behandling::class.java)
+        val idPath = root.get<UUID>(Behandling::id.name)
+        query
+            .select(idPath)
+            .where(builder.and(idPath.`in`(ids), specification.toPredicate(root, query, builder)))
+        return entityManager.createQuery(query).resultList.toSet()
+    }
+
+    /** Last modified per behandling. Behandlinger that do not exist are left out. */
+    fun findModified(ids: Collection<UUID>): Map<UUID, LocalDateTime> {
+        if (ids.isEmpty()) {
+            return emptyMap()
+        }
+        val builder = entityManager.criteriaBuilder
+        val query = builder.createTupleQuery()
+        val root = query.from(Behandling::class.java)
+        val idPath = root.get<UUID>(Behandling::id.name)
+        val modifiedPath = root.get<LocalDateTime>(Behandling::modified.name)
+        query.multiselect(idPath, modifiedPath).where(idPath.`in`(ids))
+        return entityManager.createQuery(query).resultList.associate { it.get(idPath) to it.get(modifiedPath) }
+    }
+
     /** Missing values sort last in both directions, as in OpenSearch. */
     private fun order(
         builder: CriteriaBuilder,

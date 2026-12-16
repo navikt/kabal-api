@@ -9,6 +9,7 @@ import no.nav.klage.oppgave.util.TokenUtil
 import no.nav.klage.oppgave.util.getLogger
 import no.nav.klage.oppgave.util.logMethodDetails
 import no.nav.klage.search.api.view.LedigeOppgaverQueryParams
+import no.nav.klage.search.service.LedigeOppgaverComparisonService
 import no.nav.klage.search.service.LedigeOppgaverService
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController
 @Tag(name = "kabal-api-search")
 class SearchOppgaverController(
     private val ledigeOppgaverService: LedigeOppgaverService,
+    private val ledigeOppgaverComparisonService: LedigeOppgaverComparisonService,
     private val tokenUtil: TokenUtil,
 ) {
     companion object {
@@ -42,6 +44,8 @@ class SearchOppgaverController(
             logger = logger,
         )
 
-        return ledigeOppgaverService.getLedigeOppgaverForInnloggetSaksbehandler(queryParams)
+        val search = ledigeOppgaverService.searchLedigeOppgaver(queryParams)
+        ledigeOppgaverComparisonService.compareWithKabalSearch(queryParams = queryParams, search = search)
+        return search.response
     }
 }

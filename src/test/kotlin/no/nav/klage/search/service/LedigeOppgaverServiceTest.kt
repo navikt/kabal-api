@@ -14,6 +14,8 @@ import no.nav.klage.kodeverk.hjemmel.Hjemmel
 import no.nav.klage.kodeverk.ytelse.Ytelse
 import no.nav.klage.oppgave.clients.kabalinnstillinger.KabalInnstillingerClient
 import no.nav.klage.oppgave.clients.kabalinnstillinger.model.InnstillingerResponse
+import no.nav.klage.oppgave.clients.kabalsearch.KabalSearchBehandlingerListResponse
+import no.nav.klage.oppgave.clients.kabalsearch.KabalSearchClient
 import no.nav.klage.oppgave.clients.klagelookup.KlageLookupGateway
 import no.nav.klage.oppgave.db.PostgresIntegrationTestBase
 import no.nav.klage.oppgave.domain.PersonProtection
@@ -440,6 +442,91 @@ class LedigeOppgaverServiceTest : PostgresIntegrationTestBase() {
             every { klageLookupGateway.getGroupsForGivenNavIdent(any()) } throws RuntimeException("klage-lookup nede")
 
             assertThatThrownBy { ledigeIds() }.isInstanceOf(RuntimeException::class.java)
+        }
+    }
+
+    @Nested
+    inner class ComparisonWithKabalSearch {
+        private val kabalSearchClient = mockk<KabalSearchClient>()
+        private lateinit var comparisonService: LedigeOppgaverComparisonService
+
+        @BeforeEach
+        fun setupComparison() {
+            comparisonService =
+                LedigeOppgaverComparisonService(
+                    kabalSearchClient = kabalSearchClient,
+                    oppgaveSearchRepository = OppgaveSearchRepository(testEntityManager.entityManager),
+                    meterRegistry = meterRegistry,
+                    enabled = true,
+                )
+        }
+
+        @Test
+        fun `same ids in same order is lik`() {
+            val first = insertKlagebehandling(frist = LocalDate.of(2026, 1, 1))
+            val second = insertKlagebehandling(frist = LocalDate.of(2026, 2, 1))
+            givenKabalSearchReturns(first.id, second.id)
+
+            assertThat(compare().result).isEqualTo("lik")
+        }
+
+        @Test
+        fun `same ids in another order is ulik_rekkefoelge`() {
+            val first = insertKlagebehandling(frist = LocalDate.of(2026, 1, 1))
+            val second = insertKlagebehandling(frist = LocalDate.of(2026, 2, 1))
+            givenKabalSearchReturns(second.id, first.id)
+
+            assertThat(compare().result).isEqualTo("ulik_rekkefoelge")
+        }
+
+        @Test
+        fun `explains which criteria a behandling only in kabal-search fails`() {
+            val ledig = insertKlagebehandling()
+            val tildelt = insertKlagebehandling(tildeltSaksbehandlerIdent = "Z111111")
+            val fortrolig = insertKlagebehandling(fnr = fortroligFnr)
+            val manglerBeskyttelse = insertKlagebehandling(fnr = missingProtectionFnr)
+            val ukjent = UUID.randomUUID()
+            givenKabalSearchReturns(ledig.id, tildelt.id, fortrolig.id, manglerBeskyttelse.id, ukjent)
+
+            val comparison = compare()
+
+            assertThat(comparison.result).isEqualTo("ulik")
+            assertThat(comparison.onlyInKabalSearch).containsOnlyKeys(tildelt.id, fortrolig.id, manglerBeskyttelse.id, ukjent)
+            assertThat(comparison.onlyInKabalSearch[tildelt.id]).isEqualTo("oppfyller ikke: ikke tildelt")
+            assertThat(comparison.onlyInKabalSearch[fortrolig.id]).isEqualTo("oppfyller ikke: tilgang")
+            assertThat(comparison.onlyInKabalSearch[manglerBeskyttelse.id]).isEqualTo("oppfyller ikke: har person_protection, tilgang")
+            assertThat(comparison.onlyInKabalSearch[ukjent]).isEqualTo("finnes ikke i kabal-api")
+        }
+
+        @Test
+        fun `lists behandlinger only in kabal-api`() {
+            val ledig = insertKlagebehandling()
+            givenKabalSearchReturns()
+
+            val comparison = compare()
+
+            assertThat(comparison.result).isEqualTo("ulik")
+            assertThat(comparison.onlyInKabalApi).containsExactly(ledig.id)
+        }
+
+        @Test
+        fun `a failing kabal-search call is counted and does not throw`() {
+            every { kabalSearchClient.getLedigeOppgaver(any()) } throws RuntimeException("kabal-search nede")
+            val search = service.searchLedigeOppgaver(LedigeOppgaverQueryParams())
+
+            comparisonService.compareWithKabalSearch(queryParams = LedigeOppgaverQueryParams(), search = search)
+
+            assertThat(meterRegistry.counter("search.ledige_oppgaver.sammenligning", "resultat", "feil").count()).isEqualTo(1.0)
+        }
+
+        private fun compare(): LedigeOppgaverComparison {
+            val queryParams = LedigeOppgaverQueryParams()
+            return comparisonService.compare(queryParams = queryParams, search = service.searchLedigeOppgaver(queryParams))
+        }
+
+        private fun givenKabalSearchReturns(vararg ids: UUID) {
+            every { kabalSearchClient.getLedigeOppgaver(any()) } returns
+                KabalSearchBehandlingerListResponse(antallTreffTotalt = ids.size, behandlinger = ids.map { it.toString() })
         }
     }
 
