@@ -1375,21 +1375,21 @@ class BehandlingMapper(
             sakenGjelderBeskyttetStatusList = getSakenGjelderStatusList(behandling),
         )
 
-    private fun getSakenGjelderStatusList(behandling: Behandling): List<OppgaveView.PartStatus> {
+    private fun getSakenGjelderStatusList(behandling: Behandling): List<BehandlingDetaljerView.PartStatus.Status> {
         if (!behandling.sakenGjelder.erPerson()) {
             return emptyList()
         }
         val person = personService.getPerson(fnr = behandling.sakenGjelder.partId.value)
-        val partStatusList = mutableListOf<OppgaveView.PartStatus>()
+        val partStatusList = mutableListOf<BehandlingDetaljerView.PartStatus.Status>()
 
         if (person.strengtFortrolig || person.strengtFortroligUtland) {
-            partStatusList += OppgaveView.PartStatus(status = BehandlingDetaljerView.PartStatus.Status.STRENGT_FORTROLIG)
+            partStatusList += BehandlingDetaljerView.PartStatus.Status.STRENGT_FORTROLIG
         } else if (person.fortrolig) {
-            partStatusList += OppgaveView.PartStatus(status = BehandlingDetaljerView.PartStatus.Status.FORTROLIG)
+            partStatusList += BehandlingDetaljerView.PartStatus.Status.FORTROLIG
         }
 
         if (person.egenAnsatt) {
-            partStatusList += OppgaveView.PartStatus(status = BehandlingDetaljerView.PartStatus.Status.EGEN_ANSATT)
+            partStatusList += BehandlingDetaljerView.PartStatus.Status.EGEN_ANSATT
         }
 
         return partStatusList
