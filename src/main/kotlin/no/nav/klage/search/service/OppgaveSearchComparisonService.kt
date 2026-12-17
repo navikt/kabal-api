@@ -13,9 +13,11 @@ import no.nav.klage.search.api.view.Rekkefoelge
 import no.nav.klage.search.api.view.Sortering
 import no.nav.klage.search.api.view.UtgaatteFristerQueryParams
 import no.nav.klage.search.repositories.OppgaveSearchRepository
+import no.nav.klage.search.repositories.SortField
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.UUID
 
 // TODO(kabal-search-sammenligning): slett hele filen når sammenligningen ikke trengs lenger.
@@ -404,6 +406,7 @@ class OppgaveSearchComparisonService(
     /**
      * Same hits in another order. kabal-search has no tie-breaker, so behandlinger with the same sort value
      * can come in any order there. That only counts as a real difference when the sort values differ at a position.
+     * kabal-search stores the start date for ALDER without time, so ALDER values are compared by date.
      */
     @Suppress("LongParameterList")
     private fun compareOrder(
@@ -416,7 +419,9 @@ class OppgaveSearchComparisonService(
     ): OppgaveSearchComparison {
         val sortValues =
             timed(liste = liste, step = "sammenligning") {
-                oppgaveSearchRepository.findSortValues(ids = kabalApiIds, sortField = search.sortField)
+                oppgaveSearchRepository
+                    .findSortValues(ids = kabalApiIds, sortField = search.sortField)
+                    .mapValues { (_, value) -> if (search.sortField == SortField.ALDER) value.toDate() else value }
             }
         val firstDifference = kabalApiIds.indices.firstOrNull { sortValues[kabalApiIds[it]] != sortValues[kabalSearchIds[it]] }
 
@@ -537,3 +542,5 @@ class OppgaveSearchComparisonService(
             .register(meterRegistry)
             .recordCallable(block)!!
 }
+
+private fun Any?.toDate(): Any? = if (this is LocalDateTime) toLocalDate() else this

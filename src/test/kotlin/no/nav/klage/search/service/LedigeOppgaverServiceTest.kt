@@ -658,6 +658,24 @@ class LedigeOppgaverServiceTest : OppgaveSearchTestBase() {
         }
 
         @Test
+        fun `alder on the same day in another order is lik_ved_like_verdier, since kabal-search stores only the date`() {
+            val morgen = insertKlagebehandling(mottattKlageinstans = LocalDateTime.of(2025, 10, 16, 11, 13))
+            val ettermiddag = insertKlagebehandling(mottattKlageinstans = LocalDateTime.of(2025, 10, 16, 13, 4))
+            val dagenEtter = insertKlagebehandling(mottattKlageinstans = LocalDateTime.of(2025, 10, 17, 9, 0))
+            val queryParams = LedigeOppgaverQueryParams(sortering = Sortering.ALDER, rekkefoelge = Rekkefoelge.SYNKENDE)
+            val search = service.searchLedigeOppgaver(queryParams)
+            assertThat(search.response.behandlinger).containsExactly(morgen.id, ettermiddag.id, dagenEtter.id)
+
+            givenKabalSearchReturns(ettermiddag.id, morgen.id, dagenEtter.id)
+            assertThat(comparisonService.compareLedigeOppgaverOrThrow(queryParams = queryParams, search = search).result)
+                .isEqualTo("lik_ved_like_verdier")
+
+            givenKabalSearchReturns(dagenEtter.id, morgen.id, ettermiddag.id)
+            assertThat(comparisonService.compareLedigeOppgaverOrThrow(queryParams = queryParams, search = search).result)
+                .isEqualTo("ulik_rekkefoelge")
+        }
+
+        @Test
         fun `explains which criteria a behandling only in kabal-search fails`() {
             val ledig = insertKlagebehandling()
             val tildelt = insertKlagebehandling(tildeltSaksbehandlerIdent = "Z111111")
