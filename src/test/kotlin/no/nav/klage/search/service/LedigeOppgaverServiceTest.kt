@@ -4,8 +4,10 @@ import com.ninjasquad.springmockk.MockkBean
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import no.nav.klage.kodeverk.AzureGroup
 import no.nav.klage.kodeverk.Fagsystem
+import no.nav.klage.kodeverk.FlowState
 import no.nav.klage.kodeverk.PartIdType
 import no.nav.klage.kodeverk.Sakstype
 import no.nav.klage.kodeverk.Type
@@ -14,6 +16,7 @@ import no.nav.klage.kodeverk.hjemmel.Hjemmel
 import no.nav.klage.kodeverk.ytelse.Ytelse
 import no.nav.klage.oppgave.clients.kabalinnstillinger.KabalInnstillingerClient
 import no.nav.klage.oppgave.clients.kabalinnstillinger.model.InnstillingerResponse
+import no.nav.klage.oppgave.clients.kabalsearch.KabalSearchAntallUtgaatteFristerResponse
 import no.nav.klage.oppgave.clients.kabalsearch.KabalSearchBehandlingerListResponse
 import no.nav.klage.oppgave.clients.kabalsearch.KabalSearchClient
 import no.nav.klage.oppgave.clients.klagelookup.KlageLookupGateway
@@ -26,6 +29,7 @@ import no.nav.klage.oppgave.domain.behandling.Klagebehandling
 import no.nav.klage.oppgave.domain.behandling.embedded.Feilregistrering
 import no.nav.klage.oppgave.domain.behandling.embedded.Ferdigstilling
 import no.nav.klage.oppgave.domain.behandling.embedded.Klager
+import no.nav.klage.oppgave.domain.behandling.embedded.MedunderskriverTildeling
 import no.nav.klage.oppgave.domain.behandling.embedded.PartId
 import no.nav.klage.oppgave.domain.behandling.embedded.SakenGjelder
 import no.nav.klage.oppgave.domain.behandling.embedded.SattPaaVent
@@ -33,9 +37,13 @@ import no.nav.klage.oppgave.domain.behandling.embedded.Tildeling
 import no.nav.klage.oppgave.domain.behandling.embedded.VarsletBehandlingstid
 import no.nav.klage.oppgave.domain.saksbehandler.SaksbehandlerGroups
 import no.nav.klage.oppgave.util.TokenUtil
+import no.nav.klage.search.api.view.HelperStatus
 import no.nav.klage.search.api.view.LedigeOppgaverQueryParams
+import no.nav.klage.search.api.view.MineOppgaverPaaVentQueryParams
+import no.nav.klage.search.api.view.MineUferdigeOppgaverQueryParams
 import no.nav.klage.search.api.view.Rekkefoelge
 import no.nav.klage.search.api.view.Sortering
+import no.nav.klage.search.api.view.UtgaatteFristerQueryParams
 import no.nav.klage.search.repositories.OppgaveSearchRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -64,6 +72,7 @@ class LedigeOppgaverServiceTest : PostgresIntegrationTestBase() {
     private val klageLookupGateway = mockk<KlageLookupGateway>()
     private lateinit var meterRegistry: SimpleMeterRegistry
     private lateinit var service: LedigeOppgaverService
+    private lateinit var mineOppgaverService: MineOppgaverService
 
     private val saksbehandlerIdent = "Z999999"
     private val ytelse = Ytelse.OMS_OMP
@@ -84,15 +93,20 @@ class LedigeOppgaverServiceTest : PostgresIntegrationTestBase() {
     @BeforeEach
     fun setup() {
         meterRegistry = SimpleMeterRegistry()
+        val oppgaveSearchSupport =
+            OppgaveSearchSupport(
+                klageLookupGateway = klageLookupGateway,
+                tokenUtil = tokenUtil,
+                oppgaveSearchRepository = OppgaveSearchRepository(testEntityManager.entityManager),
+                meterRegistry = meterRegistry,
+            )
         service =
             LedigeOppgaverService(
                 kabalInnstillingerClient = kabalInnstillingerClient,
-                klageLookupGateway = klageLookupGateway,
-                oppgaveSearchRepository = OppgaveSearchRepository(testEntityManager.entityManager),
-                tokenUtil = tokenUtil,
-                meterRegistry = meterRegistry,
+                oppgaveSearchSupport = oppgaveSearchSupport,
                 lastDateForOldDefaultTypes = LocalDate.now().plusYears(1),
             )
+        mineOppgaverService = MineOppgaverService(tokenUtil = tokenUtil, oppgaveSearchSupport = oppgaveSearchSupport)
         every { tokenUtil.getIdent() } returns saksbehandlerIdent
         givenInnstillinger(ytelser = listOf(ytelse, otherYtelse), hjemler = listOf(hjemmel1, hjemmel2))
         givenGroups()
@@ -445,16 +459,211 @@ class LedigeOppgaverServiceTest : PostgresIntegrationTestBase() {
         }
     }
 
+    @Nested
+    inner class UferdigeOppgaver {
+        @Test
+        fun `returns open behandlinger tildelt me or sent to me as medunderskriver`() {
+            val tildelt = insertKlagebehandling(tildeltSaksbehandlerIdent = saksbehandlerIdent)
+            val medunderskriver =
+                insertKlagebehandling(
+                    tildeltSaksbehandlerIdent = "Z111111",
+                    medunderskriverIdent = saksbehandlerIdent,
+                    medunderskriverFlowState = FlowState.SENT,
+                )
+            insertKlagebehandling(
+                tildeltSaksbehandlerIdent = "Z111111",
+                medunderskriverIdent = saksbehandlerIdent,
+                medunderskriverFlowState = FlowState.RETURNED,
+            )
+            insertKlagebehandling(tildeltSaksbehandlerIdent = "Z111111")
+            insertKlagebehandling()
+            insertKlagebehandling(tildeltSaksbehandlerIdent = saksbehandlerIdent, sattPaaVent = sattPaaVent())
+            insertKlagebehandling(tildeltSaksbehandlerIdent = saksbehandlerIdent, avsluttetAvSaksbehandler = LocalDateTime.now())
+            insertKlagebehandling(tildeltSaksbehandlerIdent = saksbehandlerIdent, feilregistrert = true)
+
+            assertThat(uferdigeIds()).containsExactlyInAnyOrder(tildelt.id, medunderskriver.id)
+        }
+
+        @Test
+        fun `innstillinger do not apply, and ytelser only filter when given`() {
+            val utenforInnstillinger =
+                insertKlagebehandling(tildeltSaksbehandlerIdent = saksbehandlerIdent, ytelse = ytelseNotInInnstillinger)
+            val annen = insertKlagebehandling(tildeltSaksbehandlerIdent = saksbehandlerIdent, ytelse = otherYtelse)
+
+            assertThat(uferdigeIds()).containsExactlyInAnyOrder(utenforInnstillinger.id, annen.id)
+            assertThat(uferdigeIds(MineUferdigeOppgaverQueryParams(ytelser = listOf(otherYtelse.id)))).containsExactly(annen.id)
+        }
+
+        @Test
+        fun `hides behandlinger the saksbehandler has no access to`() {
+            val ordinary = insertKlagebehandling(tildeltSaksbehandlerIdent = saksbehandlerIdent)
+            insertKlagebehandling(tildeltSaksbehandlerIdent = saksbehandlerIdent, fnr = fortroligFnr)
+
+            assertThat(uferdigeIds()).containsExactly(ordinary.id)
+        }
+
+        @Test
+        fun `helper statuses for medunderskriver`() {
+            val sendtTilAnnenMu =
+                insertKlagebehandling(
+                    tildeltSaksbehandlerIdent = saksbehandlerIdent,
+                    medunderskriverIdent = "Z111111",
+                    medunderskriverFlowState = FlowState.SENT,
+                )
+            val jegErMu =
+                insertKlagebehandling(
+                    tildeltSaksbehandlerIdent = "Z111111",
+                    medunderskriverIdent = saksbehandlerIdent,
+                    medunderskriverFlowState = FlowState.SENT,
+                )
+            val returnert =
+                insertKlagebehandling(
+                    tildeltSaksbehandlerIdent = saksbehandlerIdent,
+                    medunderskriverIdent = "Z111111",
+                    medunderskriverFlowState = FlowState.RETURNED,
+                )
+            val godkjent =
+                insertKlagebehandling(
+                    tildeltSaksbehandlerIdent = saksbehandlerIdent,
+                    medunderskriverIdent = "Z111111",
+                    medunderskriverFlowState = FlowState.RETURNED_APPROVED,
+                )
+            val ikkeGodkjent =
+                insertKlagebehandling(
+                    tildeltSaksbehandlerIdent = saksbehandlerIdent,
+                    medunderskriverIdent = "Z111111",
+                    medunderskriverFlowState = FlowState.RETURNED_NOT_APPROVED,
+                )
+            insertKlagebehandling(tildeltSaksbehandlerIdent = saksbehandlerIdent)
+
+            assertThat(uferdigeIds(HelperStatus.SENDT_TIL_MU)).containsExactly(sendtTilAnnenMu.id)
+            assertThat(uferdigeIds(HelperStatus.MU)).containsExactly(jegErMu.id)
+            assertThat(uferdigeIds(HelperStatus.RETURNERT_FRA_MU)).containsExactly(returnert.id)
+            assertThat(uferdigeIds(HelperStatus.RETURNERT_FRA_MU_MED_GODKJENNING)).containsExactly(godkjent.id)
+            assertThat(uferdigeIds(HelperStatus.RETURNERT_FRA_MU_UTEN_GODKJENNING)).containsExactly(ikkeGodkjent.id)
+            assertThat(uferdigeIds(HelperStatus.SENDT_TIL_MU, HelperStatus.MU)).containsExactlyInAnyOrder(sendtTilAnnenMu.id, jegErMu.id)
+        }
+
+        @Test
+        fun `helper statuses for ROL`() {
+            val felleskoe = insertKlagebehandling(tildeltSaksbehandlerIdent = saksbehandlerIdent, rolFlowState = FlowState.SENT)
+            val tilAnnenRol =
+                insertKlagebehandling(tildeltSaksbehandlerIdent = saksbehandlerIdent, rolIdent = "Z111111", rolFlowState = FlowState.SENT)
+            val tilMeg =
+                insertKlagebehandling(
+                    tildeltSaksbehandlerIdent = saksbehandlerIdent,
+                    rolIdent = saksbehandlerIdent,
+                    rolFlowState = FlowState.SENT,
+                )
+            val returnert =
+                insertKlagebehandling(
+                    tildeltSaksbehandlerIdent = saksbehandlerIdent,
+                    rolIdent = "Z111111",
+                    rolFlowState = FlowState.RETURNED,
+                )
+            insertKlagebehandling(tildeltSaksbehandlerIdent = saksbehandlerIdent)
+
+            assertThat(uferdigeIds(HelperStatus.SENDT_TIL_FELLES_ROL_KOE)).containsExactly(felleskoe.id)
+            assertThat(uferdigeIds(HelperStatus.SENDT_TIL_ROL)).containsExactly(tilAnnenRol.id)
+            assertThat(uferdigeIds(HelperStatus.ROL)).containsExactly(tilMeg.id)
+            assertThat(uferdigeIds(HelperStatus.RETURNERT_FRA_ROL)).containsExactly(returnert.id)
+        }
+
+        @Test
+        fun `sorted by frist ascending by default, and timed per step`() {
+            val senere = insertKlagebehandling(tildeltSaksbehandlerIdent = saksbehandlerIdent, frist = LocalDate.of(2026, 2, 1))
+            val tidligere = insertKlagebehandling(tildeltSaksbehandlerIdent = saksbehandlerIdent, frist = LocalDate.of(2026, 1, 1))
+
+            assertThat(uferdigeIds()).containsExactly(tidligere.id, senere.id)
+            listOf("grupper", "sql", "mangler_beskyttelse", "totalt").forEach { step ->
+                assertThat(
+                    meterRegistry
+                        .get("search.uferdige_oppgaver")
+                        .tag("steg", step)
+                        .timer()
+                        .count(),
+                ).isEqualTo(1)
+            }
+        }
+
+        private fun uferdigeIds(vararg helperStatuses: HelperStatus): List<UUID> =
+            uferdigeIds(MineUferdigeOppgaverQueryParams(helperStatusList = helperStatuses.toList()))
+
+        private fun uferdigeIds(queryParams: MineUferdigeOppgaverQueryParams): List<UUID> =
+            mineOppgaverService.searchUferdigeOppgaver(queryParams).response.behandlinger
+    }
+
+    @Nested
+    inner class OppgaverPaaVent {
+        @Test
+        fun `returns only my behandlinger satt paa vent, sorted by paa vent to`() {
+            val senere =
+                insertKlagebehandling(
+                    tildeltSaksbehandlerIdent = saksbehandlerIdent,
+                    sattPaaVent = sattPaaVent(to = LocalDate.of(2026, 6, 1)),
+                )
+            val tidligere =
+                insertKlagebehandling(
+                    tildeltSaksbehandlerIdent = saksbehandlerIdent,
+                    sattPaaVent = sattPaaVent(to = LocalDate.of(2026, 5, 1)),
+                )
+            insertKlagebehandling(tildeltSaksbehandlerIdent = saksbehandlerIdent)
+            insertKlagebehandling(tildeltSaksbehandlerIdent = "Z111111", sattPaaVent = sattPaaVent())
+            insertKlagebehandling(sattPaaVent = sattPaaVent())
+
+            assertThat(paaVentIds()).containsExactly(tidligere.id, senere.id)
+        }
+
+        @Test
+        fun `filters on reason when given`() {
+            val grunn1 = insertKlagebehandling(tildeltSaksbehandlerIdent = saksbehandlerIdent, sattPaaVent = sattPaaVent(reasonId = "1"))
+            val grunn2 = insertKlagebehandling(tildeltSaksbehandlerIdent = saksbehandlerIdent, sattPaaVent = sattPaaVent(reasonId = "2"))
+
+            assertThat(paaVentIds(MineOppgaverPaaVentQueryParams(sattPaaVentReasonIds = listOf("2")))).containsExactly(grunn2.id)
+            assertThat(paaVentIds()).containsExactlyInAnyOrder(grunn1.id, grunn2.id)
+        }
+
+        private fun paaVentIds(queryParams: MineOppgaverPaaVentQueryParams = MineOppgaverPaaVentQueryParams()): List<UUID> =
+            mineOppgaverService.searchOppgaverPaaVent(queryParams).response.behandlinger
+    }
+
+    @Nested
+    inner class UtgaatteFrister {
+        @Test
+        fun `counts ledige oppgaver with frist before today, and without frist as kabal-search does`() {
+            insertKlagebehandling(frist = LocalDate.now().minusDays(1))
+            insertKlagebehandling(frist = LocalDate.now().minusYears(1))
+            insertKlagebehandling(frist = null)
+            insertKlagebehandling(frist = LocalDate.now())
+            insertKlagebehandling(frist = LocalDate.now().minusDays(1), tildeltSaksbehandlerIdent = "Z111111")
+            insertKlagebehandling(frist = LocalDate.now().minusDays(1), fnr = fortroligFnr)
+
+            assertThat(service.countLedigeOppgaverMedUtgaattFrist(UtgaatteFristerQueryParams())).isEqualTo(3)
+        }
+
+        @Test
+        fun `restricted to innstillinger like ledige oppgaver`() {
+            insertKlagebehandling(frist = LocalDate.now().minusDays(1), ytelse = ytelseNotInInnstillinger)
+            insertKlagebehandling(frist = LocalDate.now().minusDays(1), ytelse = otherYtelse)
+
+            assertThat(service.countLedigeOppgaverMedUtgaattFrist(UtgaatteFristerQueryParams())).isEqualTo(1)
+            assertThat(service.countLedigeOppgaverMedUtgaattFrist(UtgaatteFristerQueryParams(ytelser = listOf(ytelse.id)))).isEqualTo(0)
+            assertThat(
+                service.countLedigeOppgaverMedUtgaattFrist(UtgaatteFristerQueryParams(ytelser = listOf(ytelseNotInInnstillinger.id))),
+            ).isEqualTo(0)
+        }
+    }
+
     // TODO(kabal-search-sammenligning): slett hele klassen.
     @Nested
     inner class ComparisonWithKabalSearch {
         private val kabalSearchClient = mockk<KabalSearchClient>()
-        private lateinit var comparisonService: LedigeOppgaverComparisonService
+        private lateinit var comparisonService: OppgaveSearchComparisonService
 
         @BeforeEach
         fun setupComparison() {
             comparisonService =
-                LedigeOppgaverComparisonService(
+                OppgaveSearchComparisonService(
                     kabalSearchClient = kabalSearchClient,
                     oppgaveSearchRepository = OppgaveSearchRepository(testEntityManager.entityManager),
                     meterRegistry = meterRegistry,
@@ -521,21 +730,82 @@ class LedigeOppgaverServiceTest : PostgresIntegrationTestBase() {
 
         @Test
         fun `a failing kabal-search call is counted and does not throw`() {
-            every { kabalSearchClient.getLedigeOppgaver(any()) } throws RuntimeException("kabal-search nede")
+            every { kabalSearchClient.getBehandlinger(path = any(), query = any()) } throws RuntimeException("kabal-search nede")
             val search = service.searchLedigeOppgaver(LedigeOppgaverQueryParams())
 
-            comparisonService.compareWithKabalSearch(queryParams = LedigeOppgaverQueryParams(), search = search)
+            comparisonService.compareLedigeOppgaver(queryParams = LedigeOppgaverQueryParams(), search = search)
 
             assertThat(meterRegistry.counter("search.ledige_oppgaver.sammenligning", "resultat", "feil").count()).isEqualTo(1.0)
         }
 
-        private fun compare(): LedigeOppgaverComparison {
-            val queryParams = LedigeOppgaverQueryParams()
-            return comparisonService.compare(queryParams = queryParams, search = service.searchLedigeOppgaver(queryParams))
+        @Test
+        fun `uferdige oppgaver are fetched from the uferdige endpoint with helper statuses`() {
+            val mine = insertKlagebehandling(tildeltSaksbehandlerIdent = saksbehandlerIdent)
+            givenKabalSearchReturns(mine.id, path = "/oppgaver/uferdige")
+            val queryParams = MineUferdigeOppgaverQueryParams(helperStatusList = listOf(HelperStatus.MU))
+
+            val comparison =
+                comparisonService.compareUferdigeOppgaverOrThrow(
+                    queryParams = queryParams,
+                    search = mineOppgaverService.searchUferdigeOppgaver(MineUferdigeOppgaverQueryParams()),
+                )
+
+            assertThat(comparison.result).isEqualTo("lik")
+            verify {
+                kabalSearchClient.getBehandlinger(
+                    path = "/oppgaver/uferdige",
+                    query = match { it["helperStatusList"] == listOf("MU") && it["sortering"] == listOf("FRIST") },
+                )
+            }
         }
 
-        private fun givenKabalSearchReturns(vararg ids: UUID) {
-            every { kabalSearchClient.getLedigeOppgaver(any()) } returns
+        @Test
+        fun `oppgaver paa vent are fetched from the paavent endpoint`() {
+            val paaVent = insertKlagebehandling(tildeltSaksbehandlerIdent = saksbehandlerIdent, sattPaaVent = sattPaaVent())
+            givenKabalSearchReturns(path = "/oppgaver/paavent")
+
+            val comparison =
+                comparisonService.compareOppgaverPaaVentOrThrow(
+                    queryParams = MineOppgaverPaaVentQueryParams(),
+                    search = mineOppgaverService.searchOppgaverPaaVent(MineOppgaverPaaVentQueryParams()),
+                )
+
+            assertThat(comparison.result).isEqualTo("ulik")
+            assertThat(comparison.onlyInKabalApi).containsExactly(paaVent.id)
+        }
+
+        @Test
+        fun `utgaatte frister compares the number`() {
+            every { kabalSearchClient.getAntallUtgaatteFrister(any()) } returns KabalSearchAntallUtgaatteFristerResponse(antall = 2)
+
+            assertThat(comparisonService.compareUtgaatteFristerOrThrow(queryParams = UtgaatteFristerQueryParams(), antall = 2).result)
+                .isEqualTo("lik")
+            assertThat(comparisonService.compareUtgaatteFristerOrThrow(queryParams = UtgaatteFristerQueryParams(), antall = 3).result)
+                .isEqualTo("ulik")
+        }
+
+        @Test
+        fun `a failing utgaatte frister comparison is counted per list`() {
+            every { kabalSearchClient.getAntallUtgaatteFrister(any()) } throws RuntimeException("kabal-search nede")
+
+            comparisonService.compareUtgaatteFrister(queryParams = UtgaatteFristerQueryParams(), antall = 1)
+
+            assertThat(meterRegistry.counter("search.utgaatte_frister.sammenligning", "resultat", "feil").count()).isEqualTo(1.0)
+        }
+
+        private fun compare(): OppgaveSearchComparison {
+            val queryParams = LedigeOppgaverQueryParams()
+            return comparisonService.compareLedigeOppgaverOrThrow(
+                queryParams = queryParams,
+                search = service.searchLedigeOppgaver(queryParams),
+            )
+        }
+
+        private fun givenKabalSearchReturns(
+            vararg ids: UUID,
+            path: String = "/oppgaver/ledige",
+        ) {
+            every { kabalSearchClient.getBehandlinger(path = path, query = any()) } returns
                 KabalSearchBehandlingerListResponse(antallTreffTotalt = ids.size, behandlinger = ids.map { it.toString() })
         }
     }
@@ -567,6 +837,11 @@ class LedigeOppgaverServiceTest : PostgresIntegrationTestBase() {
         every { kabalInnstillingerClient.getInnloggetSaksbehandlersInnstillinger() } returns
             InnstillingerResponse(hjemler = hjemler.map { it.id }, ytelser = ytelser.map { it.id })
     }
+
+    private fun sattPaaVent(
+        to: LocalDate = LocalDate.now().plusWeeks(2),
+        reasonId: String = "1",
+    ) = SattPaaVent(from = LocalDate.now(), to = to, reason = null, reasonId = reasonId)
 
     private fun givenGroups(vararg groups: AzureGroup) {
         every { klageLookupGateway.getGroupsForGivenNavIdent(saksbehandlerIdent) } returns
@@ -611,6 +886,10 @@ class LedigeOppgaverServiceTest : PostgresIntegrationTestBase() {
         sakenGjelderType: PartIdType = PartIdType.PERSON,
         fagsakId: String = "SAK-${UUID.randomUUID()}",
         sakstype: Sakstype = Sakstype.FAGSAK,
+        medunderskriverIdent: String? = null,
+        medunderskriverFlowState: FlowState = FlowState.NOT_SENT,
+        rolIdent: String? = null,
+        rolFlowState: FlowState = FlowState.NOT_SENT,
     ): Behandling {
         val now = LocalDateTime.now()
         val behandling =
@@ -642,6 +921,10 @@ class LedigeOppgaverServiceTest : PostgresIntegrationTestBase() {
                         Ferdigstilling(avsluttet = it, avsluttetAvSaksbehandler = it, navIdent = "Z111111", navn = "navn")
                     },
                 previousSaksbehandlerident = null,
+                medunderskriver = medunderskriverIdent?.let { MedunderskriverTildeling(saksbehandlerident = it, tidspunkt = now) },
+                medunderskriverFlowState = medunderskriverFlowState,
+                rolIdent = rolIdent,
+                rolFlowState = rolFlowState,
                 tildeling = tildeltSaksbehandlerIdent?.let { Tildeling(saksbehandlerident = it, enhet = "4295", tidspunkt = now) },
                 sattPaaVent = sattPaaVent,
                 feilregistrering =

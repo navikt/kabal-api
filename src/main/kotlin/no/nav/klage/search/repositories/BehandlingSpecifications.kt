@@ -1,6 +1,7 @@
 package no.nav.klage.search.repositories
 
 import jakarta.persistence.criteria.Path
+import no.nav.klage.kodeverk.FlowState
 import no.nav.klage.kodeverk.Type
 import no.nav.klage.kodeverk.hjemmel.Hjemmel
 import no.nav.klage.kodeverk.ytelse.Ytelse
@@ -8,6 +9,8 @@ import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithVarsletBehandlingstid
 import no.nav.klage.oppgave.domain.behandling.embedded.Feilregistrering
 import no.nav.klage.oppgave.domain.behandling.embedded.Ferdigstilling
+import no.nav.klage.oppgave.domain.behandling.embedded.MedunderskriverTildeling
+import no.nav.klage.oppgave.domain.behandling.embedded.SattPaaVent
 import no.nav.klage.oppgave.domain.behandling.embedded.Tildeling
 import no.nav.klage.oppgave.domain.behandling.embedded.VarsletBehandlingstid
 import org.hibernate.query.sqm.tree.domain.SqmPath
@@ -16,7 +19,7 @@ import java.time.LocalDate
 import kotlin.reflect.KProperty1
 
 /*
- * Building blocks for oppgave searches, named like the query helpers in kabal-search.
+ * Building blocks for oppgave searches.
  * Combine them with Specification.allOf and Specification.not.
  */
 
@@ -33,6 +36,68 @@ fun beTildeltSaksbehandler(): Specification<Behandling> =
 fun beFeilregistrert(): Specification<Behandling> =
     Specification { root, _, builder ->
         builder.isNotNull(root.path(Behandling::feilregistrering).path(Feilregistrering::registered))
+    }
+
+fun beTildeltSaksbehandler(navIdent: String): Specification<Behandling> =
+    Specification { root, _, builder ->
+        builder.equal(root.path(Behandling::tildeling).path(Tildeling::saksbehandlerident), navIdent)
+    }
+
+fun beSentToMedunderskriver(): Specification<Behandling> = haveMedunderskriverFlowState(FlowState.SENT)
+
+fun haveMedunderskriverFlowState(flowState: FlowState): Specification<Behandling> =
+    Specification { root, _, builder ->
+        builder.equal(root.path(Behandling::medunderskriverFlowState), flowState)
+    }
+
+/** The behandling is sent to [navIdent] as medunderskriver. */
+fun beTildeltMedunderskriver(navIdent: String): Specification<Behandling> =
+    Specification { root, _, builder ->
+        builder.equal(root.medunderskriverident(), navIdent)
+    }.and(beSentToMedunderskriver())
+
+fun beTildeltSaksbehandlerOrMedunderskriver(navIdent: String): Specification<Behandling> =
+    beTildeltSaksbehandler(navIdent).or(beTildeltMedunderskriver(navIdent))
+
+/** Another medunderskriver than [navIdent], or none. */
+fun haveMedunderskriverOtherThan(navIdent: String): Specification<Behandling> =
+    Specification { root, _, builder ->
+        val medunderskriverident = root.medunderskriverident()
+        builder.or(builder.isNull(medunderskriverident), builder.notEqual(medunderskriverident, navIdent))
+    }
+
+fun beSentToROL(): Specification<Behandling> = haveRolFlowState(FlowState.SENT)
+
+fun haveRolFlowState(flowState: FlowState): Specification<Behandling> =
+    Specification { root, _, builder ->
+        builder.equal(root.path(Behandling::rolFlowState), flowState)
+    }
+
+fun beAssignedToROL(): Specification<Behandling> =
+    Specification { root, _, builder ->
+        builder.isNotNull(root.rolIdent())
+    }
+
+fun beAssignedToROL(navIdent: String): Specification<Behandling> =
+    Specification { root, _, builder ->
+        builder.equal(root.rolIdent(), navIdent)
+    }
+
+/** Assigned to a ROL other than [navIdent]. */
+fun beAssignedToROLOtherThan(navIdent: String): Specification<Behandling> =
+    Specification { root, _, builder ->
+        val rolIdent = root.rolIdent()
+        builder.and(builder.isNotNull(rolIdent), builder.notEqual(rolIdent, navIdent))
+    }
+
+fun beSattPaaVent(): Specification<Behandling> =
+    Specification { root, _, builder ->
+        builder.isNotNull(root.path(Behandling::sattPaaVent).path(SattPaaVent::from))
+    }
+
+fun haveSattPaaVentReasonIn(reasonIds: Collection<String>): Specification<Behandling> =
+    Specification { root, _, _ ->
+        root.path(Behandling::sattPaaVent).path(SattPaaVent::reasonId).`in`(reasonIds)
     }
 
 fun haveTypeIn(typer: Collection<Type>): Specification<Behandling> =
@@ -82,6 +147,11 @@ fun haveVarsletFristBetween(
         val varsletFrist = root.varsletFrist()
         builder.or(builder.between(varsletFrist, varsletFristFom, varsletFristTom), builder.isNull(varsletFrist))
     }
+
+private fun Path<out Behandling>.medunderskriverident(): Path<String> =
+    path(Behandling::medunderskriver).get(MedunderskriverTildeling::saksbehandlerident.name)
+
+private fun Path<out Behandling>.rolIdent(): Path<String> = get(Behandling::rolIdent.name)
 
 /** Null for subtypes without varslet behandlingstid. */
 internal fun Path<out Behandling>.varsletFrist(): Path<LocalDate> =
