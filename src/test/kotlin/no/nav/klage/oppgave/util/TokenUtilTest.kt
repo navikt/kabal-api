@@ -28,6 +28,8 @@ class TokenUtilTest {
             kapteinApiScope = "kaptein-api",
             kabalFileApiScope = "kabal-file-api",
             kabalInnstillingerScope = "kabal-innstillinger",
+            // TODO(kabal-search-sammenligning): fjern.
+            kabalSearchScope = "kabal-search",
             klageNotificationsApiScope = "klage-notifications-api",
             klageLookupScope = "klage-lookup",
             kabalApiScope = "kabal-api",

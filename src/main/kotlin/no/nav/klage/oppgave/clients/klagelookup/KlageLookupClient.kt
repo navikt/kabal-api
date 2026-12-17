@@ -243,6 +243,27 @@ class KlageLookupClient(
                 }.block() ?: throw RuntimeException("Could not get user groups for navIdent $navIdent")
         }
 
+    @Retryable
+    fun getUsersInEnhet(enhetsnummer: String): UsersResponse =
+        runWithTimingAndLogging {
+            val token = getCorrectBearerToken()
+            klageLookupWebClient
+                .get()
+                .uri("/enheter/{enhetsnummer}/users", enhetsnummer)
+                .header(
+                    HttpHeaders.AUTHORIZATION,
+                    token,
+                ).retrieve()
+                .onStatus(HttpStatusCode::isError) { response ->
+                    logErrorResponse(
+                        response = response,
+                        functionName = ::getUsersInEnhet.name,
+                        classLogger = logger,
+                    )
+                }.bodyToMono<UsersResponse>()
+                .block() ?: throw RuntimeException("Could not get users in enhet $enhetsnummer")
+        }
+
     @Retryable(
         excludes = [GroupNotFoundException::class],
     )

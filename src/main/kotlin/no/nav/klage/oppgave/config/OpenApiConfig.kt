@@ -9,6 +9,7 @@ import no.nav.klage.innsyn.api.controller.InnsynController
 import no.nav.klage.kaptein.api.controller.KapteinController
 import no.nav.klage.oppgave.api.controller.BehandlingDetaljerController
 import no.nav.klage.oppgave.api.controller.external.ExternalApiController
+import no.nav.klage.search.api.controller.SearchOppgaverController
 import org.springdoc.core.models.GroupedOpenApi
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -57,6 +58,15 @@ class OpenApiConfig {
             .builder()
             .packagesToScan(InnsynController::class.java.packageName)
             .group("internal-innsyn")
+            .pathsToMatch("/**")
+            .build()
+
+    @Bean
+    fun apiInternalSearch(): GroupedOpenApi =
+        GroupedOpenApi
+            .builder()
+            .packagesToScan(SearchOppgaverController::class.java.packageName)
+            .group("internal-search")
             .pathsToMatch("/**")
             .build()
 

@@ -71,6 +71,12 @@ class KlageLookupGateway(
         return data.toSaksbehandlerGroups()
     }
 
+    /** Everyone with [enhetsnummer] as their enhet in Entra ID, not only saksbehandlere. */
+    fun getUsersInEnhet(enhetsnummer: String): List<UserResponse> {
+        logger.debug("Getting users in enhet {} from KlageLookup", enhetsnummer)
+        return klageLookupClient.getUsersInEnhet(enhetsnummer = enhetsnummer).users
+    }
+
     fun getUsersInGroup(azureGroup: AzureGroup): List<UserResponse> {
         logger.debug("Getting users in group $azureGroup from KlageLookup")
         val data = klageLookupClient.getUsersInGroup(azureGroup = azureGroup)

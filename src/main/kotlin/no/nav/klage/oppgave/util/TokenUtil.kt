@@ -36,6 +36,9 @@ class TokenUtil(
     private val kabalFileApiScope: String,
     @Value($$"api://${NAIS_CLUSTER_NAME}.${NAIS_NAMESPACE}.${KABAL_INNSTILLINGER_APP_NAME}/.default")
     private val kabalInnstillingerScope: String,
+    // TODO(kabal-search-sammenligning): fjern, sammen med getUserAccessTokenWithKabalSearchScope.
+    @Value($$"api://${NAIS_CLUSTER_NAME}.${NAIS_NAMESPACE}.${KABAL_SEARCH_APP_NAME}/.default")
+    private val kabalSearchScope: String,
     @Value($$"api://${NAIS_CLUSTER_NAME}.${NAIS_NAMESPACE}.${KLAGE_NOTIFICATIONS_API_APP_NAME}/.default")
     private val klageNotificationsApiScope: String,
     @Value($$"api://${NAIS_CLUSTER_NAME}.${NAIS_NAMESPACE}.${KLAGE_LOOKUP_APP_NAME}/.default")
@@ -94,6 +97,9 @@ class TokenUtil(
     fun getAppAccessTokenWithKapteinApiScope(): String = texasClient.machineToMachineToken(kapteinApiScope)
 
     fun getUserAccessTokenWithKabalInnstillingerScope(): String = texasClient.onBehalfOfCurrentUser(kabalInnstillingerScope)
+
+    // TODO(kabal-search-sammenligning): fjern.
+    fun getUserAccessTokenWithKabalSearchScope(): String = texasClient.onBehalfOfCurrentUser(kabalSearchScope)
 
     fun getAppAccessTokenWithKabalInnstillingerScope(): String = texasClient.machineToMachineToken(kabalInnstillingerScope)
 
