@@ -34,18 +34,31 @@ class OppgaverForPersonAndSaksbehandlerTest : OppgaveSearchTestBase() {
     @Nested
     inner class OppgaverOmPerson {
         private val auditLogger = mockk<AuditLogger>(relaxed = true)
+        private val kabalSearchClient = mockk<KabalSearchClient>()
         private lateinit var service: OppgaverForPersonService
 
         @BeforeEach
         fun setup() {
-            service =
-                OppgaverForPersonService(
-                    oppgaveSearchSupport = oppgaveSearchSupport,
-                    oppgaveSearchRepository = OppgaveSearchRepository(testEntityManager.entityManager),
-                    auditLogger = auditLogger,
-                    tokenUtil = tokenUtil,
-                )
+            every { kabalSearchClient.searchOppgaverOmPerson(any()) } throws IllegalStateException("kabal-search svarer ikke")
+            service = service(compareWithKabalSearch = true)
         }
+
+        private fun comparisonService(enabled: Boolean) =
+            OppgaveSearchComparisonService(
+                kabalSearchClient = kabalSearchClient,
+                oppgaveSearchRepository = OppgaveSearchRepository(testEntityManager.entityManager),
+                meterRegistry = meterRegistry,
+                enabled = enabled,
+            )
+
+        private fun service(compareWithKabalSearch: Boolean) =
+            OppgaverForPersonService(
+                oppgaveSearchSupport = oppgaveSearchSupport,
+                oppgaveSearchRepository = OppgaveSearchRepository(testEntityManager.entityManager),
+                auditLogger = auditLogger,
+                tokenUtil = tokenUtil,
+                oppgaveSearchComparisonService = comparisonService(enabled = compareWithKabalSearch),
+            )
 
         @Test
         fun `groups the person's behandlinger by status`() {
@@ -57,7 +70,7 @@ class OppgaverForPersonAndSaksbehandlerTest : OppgaveSearchTestBase() {
             val feilregistrert = insertKlagebehandling(feilregistrert = true)
             insertKlagebehandling(fnr = skjermetFnr)
 
-            val response = service.searchOppgaverOmPerson(ordinaryFnr).response
+            val response = service.searchOppgaverForPerson(ordinaryFnr).response
 
             assertThat(response.aapneBehandlinger).containsExactlyInAnyOrder(aapen.id, ledig.id)
             assertThat(response.paaVentBehandlinger).containsExactly(paaVent.id)
@@ -66,24 +79,45 @@ class OppgaverForPersonAndSaksbehandlerTest : OppgaveSearchTestBase() {
         }
 
         @Test
-        fun `hides behandlinger the saksbehandler may not see, and audit logs the search`() {
+        fun `hides behandlinger the saksbehandler may not see, and audit logs the search when kabal-search does not answer`() {
             insertKlagebehandling(fnr = skjermetFnr)
             val event = slot<AuditLogEvent>()
             every { auditLogger.log(capture(event)) } returns Unit
 
-            val response = service.searchOppgaverOmPerson(skjermetFnr).response
+            val response = service.searchOppgaverForPerson(skjermetFnr).response
 
             assertThat(response.aapneBehandlinger).isEmpty()
+            verify(exactly = 1) { auditLogger.log(any()) }
             assertThat(event.captured.navIdent).isEqualTo(saksbehandlerIdent)
             assertThat(event.captured.personFnr).isEqualTo(skjermetFnr)
         }
 
+        // TODO(kabal-search-sammenligning): slett testen. Da auditlogger kabal-api alltid.
+        @Test
+        fun `does not audit log when kabal-search answered, since kabal-search logged the search`() {
+            every { kabalSearchClient.searchOppgaverOmPerson(ordinaryFnr) } returns kabalSearchResponse()
+
+            service.searchOppgaverForPerson(ordinaryFnr)
+
+            verify(exactly = 1) { kabalSearchClient.searchOppgaverOmPerson(ordinaryFnr) }
+            verify(exactly = 0) { auditLogger.log(any()) }
+        }
+
+        @Test
+        fun `audit logs when the comparison is turned off`() {
+            service(compareWithKabalSearch = false).searchOppgaverForPerson(ordinaryFnr)
+
+            verify(exactly = 0) { kabalSearchClient.searchOppgaverOmPerson(any()) }
+            verify(exactly = 1) { auditLogger.log(any()) }
+        }
+
         @Test
         fun `rejects anything but eleven digits without audit logging`() {
-            assertThatThrownBy { service.searchOppgaverOmPerson("1234567890") }.isInstanceOf(IllegalArgumentException::class.java)
-            assertThatThrownBy { service.searchOppgaverOmPerson("1000000000a") }.isInstanceOf(IllegalArgumentException::class.java)
+            assertThatThrownBy { service.searchOppgaverForPerson("1234567890") }.isInstanceOf(IllegalArgumentException::class.java)
+            assertThatThrownBy { service.searchOppgaverForPerson("1000000000a") }.isInstanceOf(IllegalArgumentException::class.java)
 
             verify(exactly = 0) { auditLogger.log(any()) }
+            verify(exactly = 0) { kabalSearchClient.searchOppgaverOmPerson(any()) }
         }
 
         // TODO(kabal-search-sammenligning): slett testen.
@@ -91,26 +125,15 @@ class OppgaverForPersonAndSaksbehandlerTest : OppgaveSearchTestBase() {
         fun `comparison checks the group of each behandling`() {
             val aapen = insertKlagebehandling()
             val avsluttet = insertKlagebehandling(avsluttetAvSaksbehandler = LocalDateTime.now())
-            val result = service.searchOppgaverOmPerson(ordinaryFnr)
-            val kabalSearchClient = mockk<KabalSearchClient>()
-            val comparisonService =
-                OppgaveSearchComparisonService(
-                    kabalSearchClient = kabalSearchClient,
-                    oppgaveSearchRepository = OppgaveSearchRepository(testEntityManager.entityManager),
-                    meterRegistry = meterRegistry,
-                    enabled = true,
-                )
+            val result = service.searchOppgaverForPerson(ordinaryFnr)
+            val comparisonService = comparisonService(enabled = true)
 
-            every { kabalSearchClient.searchOppgaverOmPerson(ordinaryFnr) } returns
-                kabalSearchResponse(aapne = listOf(aapen.id), avsluttede = listOf(avsluttet.id))
-            assertThat(comparisonService.compareOppgaverOmPersonOrThrow(fnr = ordinaryFnr, result = result).result).isEqualTo("lik")
+            fun compare(response: KabalSearchOppgaverOmPersonResponse) =
+                comparisonService.compareOppgaverOmPersonOrThrow(kabalSearchResponse = response, result = result).result
 
-            every { kabalSearchClient.searchOppgaverOmPerson(ordinaryFnr) } returns
-                kabalSearchResponse(aapne = listOf(aapen.id, avsluttet.id))
-            assertThat(comparisonService.compareOppgaverOmPersonOrThrow(fnr = ordinaryFnr, result = result).result).isEqualTo("ulik_gruppe")
-
-            every { kabalSearchClient.searchOppgaverOmPerson(ordinaryFnr) } returns kabalSearchResponse(aapne = listOf(aapen.id))
-            assertThat(comparisonService.compareOppgaverOmPersonOrThrow(fnr = ordinaryFnr, result = result).result).isEqualTo("ulik")
+            assertThat(compare(kabalSearchResponse(aapne = listOf(aapen.id), avsluttede = listOf(avsluttet.id)))).isEqualTo("lik")
+            assertThat(compare(kabalSearchResponse(aapne = listOf(aapen.id, avsluttet.id)))).isEqualTo("ulik_gruppe")
+            assertThat(compare(kabalSearchResponse(aapne = listOf(aapen.id)))).isEqualTo("ulik")
         }
 
         private fun kabalSearchResponse(

@@ -5,6 +5,7 @@ import io.micrometer.core.instrument.Timer
 import no.nav.klage.oppgave.api.view.SaksbehandlerView
 import no.nav.klage.oppgave.clients.kabalsearch.KabalSearchBehandlingerListResponse
 import no.nav.klage.oppgave.clients.kabalsearch.KabalSearchClient
+import no.nav.klage.oppgave.clients.kabalsearch.KabalSearchOppgaverOmPersonResponse
 import no.nav.klage.oppgave.util.getLogger
 import no.nav.klage.search.api.view.LedigeOppgaverQueryParams
 import no.nav.klage.search.api.view.MineOppgaverPaaVentQueryParams
@@ -100,11 +101,28 @@ class OppgaveSearchComparisonService(
         ).result
     }
 
+    /**
+     * Returns true when kabal-search answered. kabal-search then wrote its own audit log entry for the search,
+     * so kabal-api must not write one too.
+     */
     fun compareOppgaverOmPerson(
         fnr: String,
         result: OppgaverForPersonService.Result,
-    ) = record(OppgaveListe.OPPGAVER_OM_PERSON) {
-        compareOppgaverOmPersonOrThrow(fnr = fnr, result = result).result
+    ): Boolean {
+        if (!enabled) {
+            return false
+        }
+        val liste = OppgaveListe.OPPGAVER_OM_PERSON
+        val kabalSearchResponse =
+            try {
+                timed(liste = liste, step = "kabal_search") { kabalSearchClient.searchOppgaverOmPerson(fnr) }
+            } catch (e: Exception) {
+                logger.warn("Kunne ikke hente {} fra kabal-search", liste.label.lowercase(), e)
+                meterRegistry.counter("${liste.metric}.sammenligning", "resultat", "feil").increment()
+                return false
+            }
+        record(liste) { compareOppgaverOmPersonOrThrow(kabalSearchResponse = kabalSearchResponse, result = result).result }
+        return true
     }
 
     fun compareSaksbehandlerListe(
@@ -133,11 +151,10 @@ class OppgaveSearchComparisonService(
      * so the order within a group is not compared.
      */
     internal fun compareOppgaverOmPersonOrThrow(
-        fnr: String,
+        kabalSearchResponse: KabalSearchOppgaverOmPersonResponse,
         result: OppgaverForPersonService.Result,
     ): OppgaveSearchComparison {
         val liste = OppgaveListe.OPPGAVER_OM_PERSON
-        val kabalSearchResponse = timed(liste = liste, step = "kabal_search") { kabalSearchClient.searchOppgaverOmPerson(fnr) }
         val kabalSearchGroups =
             mapOf(
                 "aapne" to kabalSearchResponse.aapneBehandlinger,

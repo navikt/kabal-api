@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service
 /**
  * Every behandling about a person that the saksbehandler may see, grouped by status.
  * Replaces POST /search/oppgaver in kabal-search, and writes the same audit log entry.
+ * Each search is audit logged once: by kabal-search while it answers the comparison, otherwise here.
  */
 @Service
 class OppgaverForPersonService(
@@ -20,6 +21,8 @@ class OppgaverForPersonService(
     private val oppgaveSearchRepository: OppgaveSearchRepository,
     private val auditLogger: AuditLogger,
     private val tokenUtil: TokenUtil,
+    // TODO(kabal-search-sammenligning): fjern.
+    private val oppgaveSearchComparisonService: OppgaveSearchComparisonService,
 ) {
     companion object {
         const val MAX_RESULTS = 500
@@ -33,7 +36,7 @@ class OppgaverForPersonService(
     )
 
     /** Throws IllegalArgumentException (400) unless [fnr] is eleven digits. */
-    fun searchOppgaverOmPerson(fnr: String): Result {
+    fun searchOppgaverForPerson(fnr: String): Result {
         require(fnr.matches(FNR_REGEX)) { "Ugyldig fødselsnummer eller D-nummer" }
         val liste = OppgaveListe.OPPGAVER_OM_PERSON
         val result =
@@ -75,6 +78,15 @@ class OppgaverForPersonService(
                 )
             }
 
+        // TODO(kabal-search-sammenligning): fjern sammenligningen og if-en, slik at kabal-api alltid auditlogger.
+        val auditLoggedByKabalSearch = oppgaveSearchComparisonService.compareOppgaverOmPerson(fnr = fnr, result = result)
+        if (!auditLoggedByKabalSearch) {
+            auditLog(fnr)
+        }
+        return result
+    }
+
+    private fun auditLog(fnr: String) {
         auditLogger.log(
             AuditLogEvent(
                 navIdent = tokenUtil.getIdent(),
@@ -82,6 +94,5 @@ class OppgaverForPersonService(
                 message = "Hentet behandlingsoversikt for person.",
             ),
         )
-        return result
     }
 }
