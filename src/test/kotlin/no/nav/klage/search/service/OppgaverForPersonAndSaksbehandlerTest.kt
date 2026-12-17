@@ -30,16 +30,16 @@ import java.util.UUID
 
 @ActiveProfiles("local")
 @DataJpaTest
-class OppgaverOmPersonOgSaksbehandlerListeTest : OppgaveSearchTestBase() {
+class OppgaverForPersonAndSaksbehandlerTest : OppgaveSearchTestBase() {
     @Nested
     inner class OppgaverOmPerson {
         private val auditLogger = mockk<AuditLogger>(relaxed = true)
-        private lateinit var service: OppgaverOmPersonService
+        private lateinit var service: OppgaverForPersonService
 
         @BeforeEach
         fun setup() {
             service =
-                OppgaverOmPersonService(
+                OppgaverForPersonService(
                     oppgaveSearchSupport = oppgaveSearchSupport,
                     oppgaveSearchRepository = OppgaveSearchRepository(testEntityManager.entityManager),
                     auditLogger = auditLogger,

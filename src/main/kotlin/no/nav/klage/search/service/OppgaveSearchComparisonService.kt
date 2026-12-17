@@ -102,7 +102,7 @@ class OppgaveSearchComparisonService(
 
     fun compareOppgaverOmPerson(
         fnr: String,
-        result: OppgaverOmPersonService.Result,
+        result: OppgaverForPersonService.Result,
     ) = record(OppgaveListe.OPPGAVER_OM_PERSON) {
         compareOppgaverOmPersonOrThrow(fnr = fnr, result = result).result
     }
@@ -134,7 +134,7 @@ class OppgaveSearchComparisonService(
      */
     internal fun compareOppgaverOmPersonOrThrow(
         fnr: String,
-        result: OppgaverOmPersonService.Result,
+        result: OppgaverForPersonService.Result,
     ): OppgaveSearchComparison {
         val liste = OppgaveListe.OPPGAVER_OM_PERSON
         val kabalSearchResponse = timed(liste = liste, step = "kabal_search") { kabalSearchClient.searchOppgaverOmPerson(fnr) }

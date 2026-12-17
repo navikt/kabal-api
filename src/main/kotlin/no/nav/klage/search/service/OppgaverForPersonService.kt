@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service
  * Replaces POST /search/oppgaver in kabal-search, and writes the same audit log entry.
  */
 @Service
-class OppgaverOmPersonService(
+class OppgaverForPersonService(
     private val oppgaveSearchSupport: OppgaveSearchSupport,
     private val oppgaveSearchRepository: OppgaveSearchRepository,
     private val auditLogger: AuditLogger,
