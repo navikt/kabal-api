@@ -20,6 +20,18 @@ data class KabalSearchAntallUtgaatteFristerResponse(
     val antall: Int,
 )
 
+data class KabalSearchOppgaverOmPersonResponse(
+    val aapneBehandlinger: List<String>,
+    val avsluttedeBehandlinger: List<String>,
+    val feilregistrerteBehandlinger: List<String>,
+    val paaVentBehandlinger: List<String>,
+)
+
+data class KabalSearchSaksbehandlerView(
+    val navIdent: String,
+    val navn: String,
+)
+
 /** Temporary client, used to compare oppgave searches in kabal-api with kabal-search. */
 @Component
 class KabalSearchClient(
@@ -41,6 +53,27 @@ class KabalSearchClient(
 
     fun getAntallUtgaatteFrister(query: Map<String, List<String>>): KabalSearchAntallUtgaatteFristerResponse =
         get(path = "/antalloppgavermedutgaattefrister", query = query)
+
+    /** kabal-search writes its own audit log entry for this search. */
+    fun searchOppgaverOmPerson(fnr: String): KabalSearchOppgaverOmPersonResponse =
+        kabalSearchWebClient
+            .post()
+            .uri("/search/oppgaver")
+            .bodyValue(mapOf("query" to fnr))
+            .header(HttpHeaders.AUTHORIZATION, "Bearer ${tokenUtil.getUserAccessTokenWithKabalSearchScope()}")
+            .retrieve()
+            .onStatus(HttpStatusCode::isError) { response ->
+                logErrorResponse(
+                    response = response,
+                    functionName = ::searchOppgaverOmPerson.name,
+                    classLogger = logger,
+                )
+            }.bodyToMono<KabalSearchOppgaverOmPersonResponse>()
+            .block(TIMEOUT) ?: throw RuntimeException("Empty response from kabal-search /search/oppgaver")
+
+    /** A dropdown such as /rol-list. The response has a single field with the list, named differently per endpoint. */
+    fun getSaksbehandlere(path: String): List<KabalSearchSaksbehandlerView> =
+        get<Map<String, List<KabalSearchSaksbehandlerView>>>(path = path, query = emptyMap()).values.single()
 
     /** Uses the caller's OBO token, so kabal-search applies the logged-in saksbehandler's own access. */
     private inline fun <reified T : Any> get(

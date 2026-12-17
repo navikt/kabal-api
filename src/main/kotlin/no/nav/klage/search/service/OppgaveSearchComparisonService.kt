@@ -2,6 +2,7 @@ package no.nav.klage.search.service
 
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.Timer
+import no.nav.klage.oppgave.api.view.SaksbehandlerView
 import no.nav.klage.oppgave.clients.kabalsearch.KabalSearchBehandlingerListResponse
 import no.nav.klage.oppgave.clients.kabalsearch.KabalSearchClient
 import no.nav.klage.oppgave.util.getLogger
@@ -72,6 +73,157 @@ class OppgaveSearchComparisonService(
         antall: Int,
     ) = record(OppgaveListe.UTGAATTE_FRISTER) {
         compareUtgaatteFristerOrThrow(queryParams = queryParams, antall = antall).result
+    }
+
+    /**
+     * The lists moved after the first four. [query] is the request's own query parameters, sent unchanged
+     * to the same [path] in kabal-search.
+     */
+    @Suppress("LongParameterList")
+    fun compareBehandlinger(
+        liste: OppgaveListe,
+        path: String,
+        query: Map<String, List<String>>,
+        search: OppgaveSearch,
+        sortering: Sortering?,
+        rekkefoelge: Rekkefoelge?,
+    ) = record(liste) {
+        compareBehandlingerOrThrow(
+            liste = liste,
+            path = path,
+            query = query,
+            search = search,
+            sortering = sortering,
+            rekkefoelge = rekkefoelge,
+        ).result
+    }
+
+    fun compareOppgaverOmPerson(
+        fnr: String,
+        result: OppgaverOmPersonService.Result,
+    ) = record(OppgaveListe.OPPGAVER_OM_PERSON) {
+        compareOppgaverOmPersonOrThrow(fnr = fnr, result = result).result
+    }
+
+    fun compareSaksbehandlerListe(
+        liste: OppgaveListe,
+        path: String,
+        kabalApiListe: List<SaksbehandlerView>,
+    ) = record(liste) {
+        compareSaksbehandlerListeOrThrow(liste = liste, path = path, kabalApiListe = kabalApiListe).result
+    }
+
+    @Suppress("LongParameterList")
+    internal fun compareBehandlingerOrThrow(
+        liste: OppgaveListe,
+        path: String,
+        query: Map<String, List<String>>,
+        search: OppgaveSearch,
+        sortering: Sortering?,
+        rekkefoelge: Rekkefoelge?,
+    ): OppgaveSearchComparison =
+        compare(liste = liste, search = search, sortering = sortering, rekkefoelge = rekkefoelge) {
+            kabalSearchClient.getBehandlinger(path = path, query = query)
+        }
+
+    /**
+     * Same behandlinger, then the same group for each. kabal-search has no tie-breaker on mottatt,
+     * so the order within a group is not compared.
+     */
+    internal fun compareOppgaverOmPersonOrThrow(
+        fnr: String,
+        result: OppgaverOmPersonService.Result,
+    ): OppgaveSearchComparison {
+        val liste = OppgaveListe.OPPGAVER_OM_PERSON
+        val kabalSearchResponse = timed(liste = liste, step = "kabal_search") { kabalSearchClient.searchOppgaverOmPerson(fnr) }
+        val kabalSearchGroups =
+            mapOf(
+                "aapne" to kabalSearchResponse.aapneBehandlinger,
+                "avsluttede" to kabalSearchResponse.avsluttedeBehandlinger,
+                "feilregistrerte" to kabalSearchResponse.feilregistrerteBehandlinger,
+                "paaVent" to kabalSearchResponse.paaVentBehandlinger,
+            ).mapValues { (_, ids) -> ids.map(UUID::fromString).toSet() }
+        val kabalApiGroups =
+            mapOf(
+                "aapne" to result.response.aapneBehandlinger,
+                "avsluttede" to result.response.avsluttedeBehandlinger,
+                "feilregistrerte" to result.response.feilregistrerteBehandlinger,
+                "paaVent" to result.response.paaVentBehandlinger,
+            ).mapValues { (_, ids) -> ids.toSet() }
+
+        val kabalSearchIds = kabalSearchGroups.values.flatten().toSet()
+        val kabalApiIds = kabalApiGroups.values.flatten().toSet()
+        val onlyInKabalSearch = (kabalSearchIds - kabalApiIds).toList()
+        val onlyInKabalApi = (kabalApiIds - kabalSearchIds).toList()
+
+        if (onlyInKabalSearch.isEmpty() && onlyInKabalApi.isEmpty()) {
+            val differentGroups = kabalApiGroups.keys.filter { kabalApiGroups[it] != kabalSearchGroups[it] }
+            if (differentGroups.isEmpty()) {
+                logger.debug("{} er like i kabal-api og kabal-search ({} treff)", liste.label, kabalApiIds.size)
+                return OppgaveSearchComparison(result = "lik")
+            }
+            logger.warn("{} har samme treff, men ulik gruppering i: {}", liste.label, differentGroups.joinToString())
+            return OppgaveSearchComparison(result = "ulik_gruppe")
+        }
+
+        logger.warn(
+            "{} avviker fra kabal-search. Treff: kabal-api {}, kabal-search {}. Bare i kabal-search: {}. Bare i kabal-api: {}.",
+            liste.label,
+            kabalApiIds.size,
+            kabalSearchIds.size,
+            onlyInKabalSearch.size,
+            onlyInKabalApi.size,
+        )
+        return timed(liste = liste, step = "sammenligning") {
+            OppgaveSearchComparison(
+                result = "ulik",
+                onlyInKabalSearch =
+                    explainOnlyInKabalSearch(
+                        liste = liste,
+                        ids = onlyInKabalSearch.take(MAX_EXPLAINED_BEHANDLINGER),
+                        search = result.search,
+                    ),
+                onlyInKabalApi = explainOnlyInKabalApi(liste = liste, ids = onlyInKabalApi.take(MAX_EXPLAINED_BEHANDLINGER)),
+            )
+        }
+    }
+
+    /**
+     * Compares navIdents only. kabal-search reads just the first ten behandlinger, so kabal-api listing more
+     * is expected, and counted as kabal_api_har_flere.
+     */
+    internal fun compareSaksbehandlerListeOrThrow(
+        liste: OppgaveListe,
+        path: String,
+        kabalApiListe: List<SaksbehandlerView>,
+    ): OppgaveSearchComparison {
+        val kabalSearchIdents =
+            timed(liste = liste, step = "kabal_search") { kabalSearchClient.getSaksbehandlere(path) }.map { it.navIdent }.toSet()
+        val kabalApiIdents = kabalApiListe.map { it.navIdent }.toSet()
+        val onlyInKabalSearch = kabalSearchIdents - kabalApiIdents
+        val onlyInKabalApi = kabalApiIdents - kabalSearchIdents
+
+        return when {
+            onlyInKabalSearch.isEmpty() && onlyInKabalApi.isEmpty() -> {
+                logger.debug("{} er like i kabal-api og kabal-search ({})", liste.label, kabalApiIdents.size)
+                OppgaveSearchComparison(result = "lik")
+            }
+
+            onlyInKabalSearch.isEmpty() -> {
+                logger.info("{}: kabal-api har {} flere enn kabal-search", liste.label, onlyInKabalApi.size)
+                OppgaveSearchComparison(result = "kabal_api_har_flere")
+            }
+
+            else -> {
+                logger.warn(
+                    "{} avviker fra kabal-search. Bare i kabal-search: {}. Bare i kabal-api: {}.",
+                    liste.label,
+                    onlyInKabalSearch.size,
+                    onlyInKabalApi.size,
+                )
+                OppgaveSearchComparison(result = "ulik")
+            }
+        }
     }
 
     internal fun compareLedigeOppgaverOrThrow(

@@ -16,6 +16,7 @@ import no.nav.klage.search.api.view.UtgaatteFristerQueryParams
 import no.nav.klage.search.service.LedigeOppgaverService
 import no.nav.klage.search.service.MineOppgaverService
 import no.nav.klage.search.service.OppgaveSearchComparisonService
+import org.slf4j.Logger
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
@@ -41,7 +42,7 @@ class SearchOppgaverController(
     )
     @GetMapping("/oppgaver/ledige", produces = ["application/json"])
     fun getLedigeOppgaver(queryParams: LedigeOppgaverQueryParams): BehandlingerListResponse {
-        requireInnloggetSaksbehandler(methodName = ::getLedigeOppgaver.name)
+        tokenUtil.requireInnloggetSaksbehandler(methodName = ::getLedigeOppgaver.name, logger = logger)
 
         // TODO(kabal-search-sammenligning): erstatt de tre linjene med return ledigeOppgaverService.getLedigeOppgaverForInnloggetSaksbehandler(queryParams).
         val search = ledigeOppgaverService.searchLedigeOppgaver(queryParams)
@@ -55,7 +56,7 @@ class SearchOppgaverController(
     )
     @GetMapping("/antalloppgavermedutgaattefrister", produces = ["application/json"])
     fun getAntallLedigeOppgaverMedUtgaattFrist(queryParams: UtgaatteFristerQueryParams): AntallUtgaatteFristerResponse {
-        requireInnloggetSaksbehandler(methodName = ::getAntallLedigeOppgaverMedUtgaattFrist.name)
+        tokenUtil.requireInnloggetSaksbehandler(methodName = ::getAntallLedigeOppgaverMedUtgaattFrist.name, logger = logger)
 
         val antall = ledigeOppgaverService.countLedigeOppgaverMedUtgaattFrist(queryParams)
         // TODO(kabal-search-sammenligning): fjern linjen.
@@ -69,7 +70,7 @@ class SearchOppgaverController(
     )
     @GetMapping("/oppgaver/uferdige", produces = ["application/json"])
     fun getUferdigeOppgaver(queryParams: MineUferdigeOppgaverQueryParams): BehandlingerListResponse {
-        requireInnloggetSaksbehandler(methodName = ::getUferdigeOppgaver.name)
+        tokenUtil.requireInnloggetSaksbehandler(methodName = ::getUferdigeOppgaver.name, logger = logger)
 
         // TODO(kabal-search-sammenligning): erstatt de tre linjene med return mineOppgaverService.searchUferdigeOppgaver(queryParams).response.
         val search = mineOppgaverService.searchUferdigeOppgaver(queryParams)
@@ -83,23 +84,26 @@ class SearchOppgaverController(
     )
     @GetMapping("/oppgaver/paavent", produces = ["application/json"])
     fun getOppgaverPaaVent(queryParams: MineOppgaverPaaVentQueryParams): BehandlingerListResponse {
-        requireInnloggetSaksbehandler(methodName = ::getOppgaverPaaVent.name)
+        tokenUtil.requireInnloggetSaksbehandler(methodName = ::getOppgaverPaaVent.name, logger = logger)
 
         // TODO(kabal-search-sammenligning): erstatt de tre linjene med return mineOppgaverService.searchOppgaverPaaVent(queryParams).response.
         val search = mineOppgaverService.searchOppgaverPaaVent(queryParams)
         oppgaveSearchComparisonService.compareOppgaverPaaVent(queryParams = queryParams, search = search)
         return search.response
     }
+}
 
-    /** Access depends on the saksbehandler's ident, groups and innstillinger, so a machine token is never enough. */
-    private fun requireInnloggetSaksbehandler(methodName: String) {
-        if (tokenUtil.getCurrentTokenType() != AzureTokenType.OBO) {
-            throw MissingTilgangException("Oppgavelister krever innlogget saksbehandler.")
-        }
-        logMethodDetails(
-            methodName = methodName,
-            innloggetIdent = tokenUtil.getIdent(),
-            logger = logger,
-        )
+/** Access depends on the saksbehandler's ident, groups and innstillinger, so a machine token is never enough. */
+internal fun TokenUtil.requireInnloggetSaksbehandler(
+    methodName: String,
+    logger: Logger,
+) {
+    if (getCurrentTokenType() != AzureTokenType.OBO) {
+        throw MissingTilgangException("Oppgavelister krever innlogget saksbehandler.")
     }
+    logMethodDetails(
+        methodName = methodName,
+        innloggetIdent = getIdent(),
+        logger = logger,
+    )
 }

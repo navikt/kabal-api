@@ -2,6 +2,7 @@ package no.nav.klage.search.repositories
 
 import jakarta.persistence.criteria.Path
 import no.nav.klage.kodeverk.FlowState
+import no.nav.klage.kodeverk.PartIdType
 import no.nav.klage.kodeverk.Type
 import no.nav.klage.kodeverk.hjemmel.Hjemmel
 import no.nav.klage.kodeverk.ytelse.Ytelse
@@ -10,12 +11,15 @@ import no.nav.klage.oppgave.domain.behandling.BehandlingWithVarsletBehandlingsti
 import no.nav.klage.oppgave.domain.behandling.embedded.Feilregistrering
 import no.nav.klage.oppgave.domain.behandling.embedded.Ferdigstilling
 import no.nav.klage.oppgave.domain.behandling.embedded.MedunderskriverTildeling
+import no.nav.klage.oppgave.domain.behandling.embedded.PartId
+import no.nav.klage.oppgave.domain.behandling.embedded.SakenGjelder
 import no.nav.klage.oppgave.domain.behandling.embedded.SattPaaVent
 import no.nav.klage.oppgave.domain.behandling.embedded.Tildeling
 import no.nav.klage.oppgave.domain.behandling.embedded.VarsletBehandlingstid
 import org.hibernate.query.sqm.tree.domain.SqmPath
 import org.springframework.data.jpa.domain.Specification
 import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlin.reflect.KProperty1
 
 /*
@@ -43,6 +47,16 @@ fun beTildeltSaksbehandler(navIdent: String): Specification<Behandling> =
         builder.equal(root.path(Behandling::tildeling).path(Tildeling::saksbehandlerident), navIdent)
     }
 
+fun beTildeltSaksbehandlerIn(navIdents: Collection<String>): Specification<Behandling> =
+    Specification { root, _, _ ->
+        root.path(Behandling::tildeling).path(Tildeling::saksbehandlerident).`in`(navIdents)
+    }
+
+fun beTildeltEnhet(enhet: String): Specification<Behandling> =
+    Specification { root, _, builder ->
+        builder.equal(root.path(Behandling::tildeling).path(Tildeling::enhet), enhet)
+    }
+
 fun beSentToMedunderskriver(): Specification<Behandling> = haveMedunderskriverFlowState(FlowState.SENT)
 
 fun haveMedunderskriverFlowState(flowState: FlowState): Specification<Behandling> =
@@ -55,6 +69,12 @@ fun beTildeltMedunderskriver(navIdent: String): Specification<Behandling> =
     Specification { root, _, builder ->
         builder.equal(root.medunderskriverident(), navIdent)
     }.and(beSentToMedunderskriver())
+
+/** The medunderskriver is one of [navIdents], whatever the flow state. */
+fun haveMedunderskriverIn(navIdents: Collection<String>): Specification<Behandling> =
+    Specification { root, _, _ ->
+        root.medunderskriverident().`in`(navIdents)
+    }
 
 fun beTildeltSaksbehandlerOrMedunderskriver(navIdent: String): Specification<Behandling> =
     beTildeltSaksbehandler(navIdent).or(beTildeltMedunderskriver(navIdent))
@@ -81,6 +101,34 @@ fun beAssignedToROL(): Specification<Behandling> =
 fun beAssignedToROL(navIdent: String): Specification<Behandling> =
     Specification { root, _, builder ->
         builder.equal(root.rolIdent(), navIdent)
+    }
+
+fun beAssignedToROLIn(navIdents: Collection<String>): Specification<Behandling> =
+    Specification { root, _, _ ->
+        root.rolIdent().`in`(navIdents)
+    }
+
+/** Returned from ROL on a day within the inclusive range. */
+fun haveRolReturnedDateBetween(
+    from: LocalDate,
+    to: LocalDate,
+): Specification<Behandling> =
+    Specification { root, _, builder ->
+        val rolReturnedDate = root.get<LocalDateTime>(Behandling::rolReturnedDate.name)
+        builder.and(
+            builder.greaterThanOrEqualTo(rolReturnedDate, from.atStartOfDay()),
+            builder.lessThan(rolReturnedDate, to.plusDays(1).atStartOfDay()),
+        )
+    }
+
+/** Saken gjelder the person with [fnr]. */
+fun haveSakenGjelderPerson(fnr: String): Specification<Behandling> =
+    Specification { root, _, builder ->
+        val partId = root.path(Behandling::sakenGjelder).path(SakenGjelder::partId)
+        builder.and(
+            builder.equal(partId.path(PartId::value), fnr),
+            builder.equal(partId.path(PartId::type), PartIdType.PERSON),
+        )
     }
 
 /** Assigned to a ROL other than [navIdent]. */
