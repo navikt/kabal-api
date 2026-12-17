@@ -88,6 +88,7 @@ class LedigeOppgaverServiceTest : PostgresIntegrationTestBase() {
     private val strengtFortroligFnr = "10000000003"
     private val skjermetFnr = "10000000004"
     private val fortroligOgSkjermetFnr = "10000000005"
+    private val strengtFortroligOgSkjermetFnr = "10000000007"
     private val missingProtectionFnr = "10000000006"
 
     @BeforeEach
@@ -116,6 +117,7 @@ class LedigeOppgaverServiceTest : PostgresIntegrationTestBase() {
         persistProtection(fnr = strengtFortroligFnr, strengtFortrolig = true)
         persistProtection(fnr = skjermetFnr, skjermet = true)
         persistProtection(fnr = fortroligOgSkjermetFnr, fortrolig = true, skjermet = true)
+        persistProtection(fnr = strengtFortroligOgSkjermetFnr, strengtFortrolig = true, skjermet = true)
     }
 
     @Nested
@@ -383,15 +385,38 @@ class LedigeOppgaverServiceTest : PostgresIntegrationTestBase() {
         }
 
         @Test
-        fun `fortrolig group sees fortrolig, also when the person is skjermet`() {
+        fun `fortrolig group sees fortrolig, but not when the person is also skjermet`() {
             givenGroups(AzureGroup.FORTROLIG)
             val ordinary = insertKlagebehandling(fnr = ordinaryFnr)
             val fortrolig = insertKlagebehandling(fnr = fortroligFnr)
-            val fortroligOgSkjermet = insertKlagebehandling(fnr = fortroligOgSkjermetFnr)
+            insertKlagebehandling(fnr = fortroligOgSkjermetFnr)
             insertKlagebehandling(fnr = skjermetFnr)
             insertKlagebehandling(fnr = strengtFortroligFnr)
 
-            assertThat(ledigeIds()).containsExactlyInAnyOrder(ordinary.id, fortrolig.id, fortroligOgSkjermet.id)
+            assertThat(ledigeIds()).containsExactlyInAnyOrder(ordinary.id, fortrolig.id)
+        }
+
+        @Test
+        fun `fortrolig and skjermet requires both groups`() {
+            givenGroups(AzureGroup.FORTROLIG, AzureGroup.EGEN_ANSATT)
+            val ordinary = insertKlagebehandling(fnr = ordinaryFnr)
+            val fortrolig = insertKlagebehandling(fnr = fortroligFnr)
+            val skjermet = insertKlagebehandling(fnr = skjermetFnr)
+            val fortroligOgSkjermet = insertKlagebehandling(fnr = fortroligOgSkjermetFnr)
+            insertKlagebehandling(fnr = strengtFortroligFnr)
+
+            assertThat(ledigeIds()).containsExactlyInAnyOrder(ordinary.id, fortrolig.id, skjermet.id, fortroligOgSkjermet.id)
+        }
+
+        @Test
+        fun `strengt fortrolig and skjermet requires both groups`() {
+            givenGroups(AzureGroup.STRENGT_FORTROLIG)
+            insertKlagebehandling(fnr = strengtFortroligOgSkjermetFnr)
+            assertThat(ledigeIds()).isEmpty()
+
+            givenGroups(AzureGroup.STRENGT_FORTROLIG, AzureGroup.EGEN_ANSATT)
+            val strengtOgSkjermet = insertKlagebehandling(fnr = strengtFortroligOgSkjermetFnr)
+            assertThat(ledigeIds()).contains(strengtOgSkjermet.id)
         }
 
         @Test

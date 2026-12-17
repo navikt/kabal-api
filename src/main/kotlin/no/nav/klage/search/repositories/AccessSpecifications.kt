@@ -29,9 +29,9 @@ data class AccessRights(
 
 /**
  * Every person in the behandling has a person_protection row, and the saksbehandler may see all of them.
- * Address protection takes precedence over skjerming:
- * strengt fortrolig requires [AccessRights.strengtFortrolig], fortrolig requires [AccessRights.fortrolig],
- * and skjermet requires [AccessRights.egenAnsatt]. A missing row hides the behandling.
+ * Each flag requires its own group, also when a person has several: strengt fortrolig requires
+ * [AccessRights.strengtFortrolig], fortrolig requires [AccessRights.fortrolig], and skjermet requires
+ * [AccessRights.egenAnsatt]. A missing row hides the behandling.
  */
 fun beVisibleFor(accessRights: AccessRights): Specification<Behandling> =
     Specification { root, query, builder ->
@@ -104,25 +104,18 @@ fun haveMissingPersonProtection(): Specification<Behandling> =
         builder.or(sakenGjelderMissing, persongalleriMissing)
     }
 
+/** The person has no flag the saksbehandler lacks the group for. With all three groups, every person is visible. */
 private fun visibleProtectionPredicate(
     personProtection: Root<PersonProtection>,
     accessRights: AccessRights,
     builder: CriteriaBuilder,
 ): Predicate {
-    val strengtFortrolig = personProtection.get<Boolean>(PersonProtection::strengtFortrolig.name)
-    val fortrolig = personProtection.get<Boolean>(PersonProtection::fortrolig.name)
-    val skjermet = personProtection.get<Boolean>(PersonProtection::skjermet.name)
-
-    val restrictions = mutableListOf<Predicate>()
-    if (!accessRights.strengtFortrolig) {
-        restrictions += builder.isFalse(strengtFortrolig)
-    }
-    if (!accessRights.fortrolig) {
-        restrictions += builder.or(builder.isTrue(strengtFortrolig), builder.isFalse(fortrolig))
-    }
-    if (!accessRights.egenAnsatt) {
-        restrictions += builder.or(builder.isTrue(strengtFortrolig), builder.isTrue(fortrolig), builder.isFalse(skjermet))
-    }
+    val restrictions =
+        listOfNotNull(
+            PersonProtection::strengtFortrolig.name.takeUnless { accessRights.strengtFortrolig },
+            PersonProtection::fortrolig.name.takeUnless { accessRights.fortrolig },
+            PersonProtection::skjermet.name.takeUnless { accessRights.egenAnsatt },
+        ).map { flag -> builder.isFalse(personProtection.get(flag)) }
     return builder.and(*restrictions.toTypedArray())
 }
 
