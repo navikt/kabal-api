@@ -355,7 +355,7 @@ class AdminController(
         }
     }
 
-    @PostMapping("/backfill-medunderskriver-enhet", produces = ["application/json"])
+    @GetMapping("/backfill-medunderskriver-enhet", produces = ["application/json"])
     @ResponseStatus(HttpStatus.OK)
     fun backfillMedunderskriverEnhet() {
         logger.debug("backfillMedunderskriverEnhet is called")
