@@ -601,6 +601,7 @@ class BehandlingMapperTest {
                 MedunderskriverTildeling(
                     saksbehandlerident = medunderskriverIdent,
                     tidspunkt = LocalDateTime.now(),
+                    enhet = "4295",
                 )
             medunderskriverFlowState = FlowState.SENT
         }

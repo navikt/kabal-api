@@ -348,6 +348,7 @@ class KapteinServiceTest {
                     MedunderskriverTildeling(
                         saksbehandlerident = "SYNTHETIC",
                         tidspunkt = LocalDateTime.of(2025, 1, 3, 0, 0),
+                        enhet = "4295",
                     )
                 } else {
                     null

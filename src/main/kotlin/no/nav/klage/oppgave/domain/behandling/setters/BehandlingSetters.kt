@@ -172,6 +172,7 @@ object BehandlingSetters {
 
     fun Behandling.setMedunderskriverNavIdent(
         nyMedunderskriverNavIdent: String?,
+        nyMedunderskriverEnhet: String?,
         utfoerendeIdent: String,
         utfoerendeNavn: String,
     ): BehandlingChangedEvent {
@@ -191,6 +192,7 @@ object BehandlingSetters {
             MedunderskriverTildeling(
                 saksbehandlerident = nyMedunderskriverNavIdent,
                 tidspunkt = tidspunkt,
+                enhet = nyMedunderskriverNavIdent?.let { nyMedunderskriverEnhet },
             )
 
         if (medunderskriverFlowState in

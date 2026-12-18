@@ -53,6 +53,7 @@ import no.nav.klage.oppgave.domain.events.BehandlingDeletedInDevEvent
 import no.nav.klage.oppgave.domain.kafka.EventType
 import no.nav.klage.oppgave.domain.kafka.UtsendingStatus
 import no.nav.klage.oppgave.domain.saksbehandler.SaksbehandlerEnheter
+import no.nav.klage.oppgave.exceptions.UserNotFoundException
 import no.nav.klage.oppgave.repositories.AnkebehandlingFoer2027Repository
 import no.nav.klage.oppgave.repositories.BehandlingRepository
 import no.nav.klage.oppgave.repositories.KlagebehandlingRepository
@@ -1200,5 +1201,38 @@ class AdminService(
         }
 
         logger.debug("Backfill person protection done. Created: {}, failed/missed: {}", createdCount, failedCount)
+    }
+
+    /**
+     * Sets medunderskriver_enhet on open behandlinger from before the column was used, with the medunderskriver's enhet now.
+     * Safe to run again: only rows without an enhet are touched. Sends no events.
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    fun backfillMedunderskriverEnhet() {
+        val navIdents =
+            transactionTemplate.execute { behandlingRepository.findMedunderskrivereWithoutEnhetOnOpenBehandlinger() }
+        logger.debug("Backfill medunderskriver_enhet: {} medunderskrivere to look up", navIdents.size)
+
+        var updatedCount = 0
+        var notFoundCount = 0
+        navIdents.forEach { navIdent ->
+            val enhet =
+                try {
+                    saksbehandlerService.getEnhetForSaksbehandler(navIdent = navIdent).enhetId
+                } catch (_: UserNotFoundException) {
+                    notFoundCount++
+                    return@forEach
+                }
+            updatedCount +=
+                transactionTemplate.execute {
+                    behandlingRepository.setMedunderskriverEnhetOnOpenBehandlinger(navIdent = navIdent, enhet = enhet)
+                }
+        }
+
+        logger.debug(
+            "Backfill medunderskriver_enhet done. Updated behandlinger: {}, medunderskrivere not found in klage-lookup: {}",
+            updatedCount,
+            notFoundCount,
+        )
     }
 }

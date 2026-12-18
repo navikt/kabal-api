@@ -1392,6 +1392,7 @@ class BehandlingService(
         val medunderskriverIdentEvent =
             behandling.setMedunderskriverNavIdent(
                 nyMedunderskriverNavIdent = null,
+                nyMedunderskriverEnhet = null,
                 utfoerendeIdent = utfoerendeIdent,
                 utfoerendeNavn = utfoerendeNavn,
             )
@@ -2300,6 +2301,7 @@ class BehandlingService(
         val event =
             behandling.setMedunderskriverNavIdent(
                 nyMedunderskriverNavIdent = navIdent,
+                nyMedunderskriverEnhet = navIdent?.let { saksbehandlerService.getEnhetForSaksbehandler(navIdent = it).enhetId },
                 utfoerendeIdent = utfoerendeSaksbehandlerIdent,
                 utfoerendeNavn = getUtfoerendeNavn(utfoerendeSaksbehandlerIdent),
             )
