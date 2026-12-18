@@ -240,6 +240,7 @@ abstract class Behandling(
         value = [
             AttributeOverride(name = "saksbehandlerident", column = Column(name = "medunderskriverident")),
             AttributeOverride(name = "tidspunkt", column = Column(name = "dato_sendt_medunderskriver")),
+            AttributeOverride(name = "enhet", column = Column(name = "medunderskriver_enhet")),
         ],
     )
     open var medunderskriver: MedunderskriverTildeling? = null,

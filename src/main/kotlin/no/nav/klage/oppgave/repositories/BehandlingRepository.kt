@@ -11,6 +11,7 @@ import org.hibernate.jpa.HibernateHints.HINT_FETCH_SIZE
 import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.jpa.repository.QueryHints
 import java.time.LocalDateTime
@@ -59,6 +60,36 @@ interface BehandlingRepository :
     ): List<Behandling>
 
     fun findByGosysOppgaveIdAndFeilregistreringIsNullAndFerdigstillingIsNull(gosysOppgaveId: Long): List<Behandling>
+
+    /** Medunderskrivere on open behandlinger that have no medunderskriver enhet yet. */
+    @Query(
+        """
+            select distinct b.medunderskriver.saksbehandlerident
+            from Behandling b
+            where b.medunderskriver.saksbehandlerident is not null
+            and b.medunderskriver.enhet is null
+            and b.ferdigstilling.avsluttetAvSaksbehandler is null
+            and b.feilregistrering.registered is null
+        """,
+    )
+    fun findMedunderskrivereWithoutEnhetOnOpenBehandlinger(): List<String>
+
+    /** Bulk update: no entities are loaded, and Envers writes no revisions. */
+    @Modifying
+    @Query(
+        """
+            update Behandling b
+            set b.medunderskriver.enhet = :enhet
+            where b.medunderskriver.saksbehandlerident = :navIdent
+            and b.medunderskriver.enhet is null
+            and b.ferdigstilling.avsluttetAvSaksbehandler is null
+            and b.feilregistrering.registered is null
+        """,
+    )
+    fun setMedunderskriverEnhetOnOpenBehandlinger(
+        navIdent: String,
+        enhet: String,
+    ): Int
 
     @Query(
         value = """

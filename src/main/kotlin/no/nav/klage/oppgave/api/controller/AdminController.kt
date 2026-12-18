@@ -355,6 +355,19 @@ class AdminController(
         }
     }
 
+    @PostMapping("/backfill-medunderskriver-enhet", produces = ["application/json"])
+    @ResponseStatus(HttpStatus.OK)
+    fun backfillMedunderskriverEnhet() {
+        logger.debug("backfillMedunderskriverEnhet is called")
+        krevAdminTilgang()
+        try {
+            adminService.backfillMedunderskriverEnhet()
+        } catch (e: Exception) {
+            logger.warn("Failed to backfill medunderskriver_enhet", e)
+            throw e
+        }
+    }
+
     private fun krevAdminTilgang() {
         if (!innloggetSaksbehandlerService.isKabalAdmin()) {
             throw MissingTilgangException("Not an admin")

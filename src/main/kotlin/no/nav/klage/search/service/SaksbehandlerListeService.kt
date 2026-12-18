@@ -94,10 +94,7 @@ class SaksbehandlerListeService(
                         openCriteria() +
                             mapOf(
                                 "tildelt enhet eller sendt til medunderskriver i enhet" to
-                                    beTildeltEnhetOrSentToMedunderskriverIn(
-                                        enhet = enhet,
-                                        ansatteIEnhet = ansatteIEnhet.map { it.navIdent },
-                                    ),
+                                    beTildeltEnhetOrSentToMedunderskriverIn(enhet = enhet),
                             ),
                     accessRights = accessRights,
                     identField = identField,

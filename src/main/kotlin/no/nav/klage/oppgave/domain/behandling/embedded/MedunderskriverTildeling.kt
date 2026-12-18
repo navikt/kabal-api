@@ -7,4 +7,5 @@ import java.time.LocalDateTime
 data class MedunderskriverTildeling(
     val saksbehandlerident: String?,
     val tidspunkt: LocalDateTime,
+    val enhet: String?,
 )

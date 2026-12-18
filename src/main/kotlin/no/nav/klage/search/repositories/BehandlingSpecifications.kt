@@ -71,6 +71,11 @@ fun beTildeltMedunderskriver(navIdent: String): Specification<Behandling> =
     }.and(beSentToMedunderskriver())
 
 /** The medunderskriver is one of [navIdents], whatever the flow state. */
+fun haveMedunderskriverEnhet(enhet: String): Specification<Behandling> =
+    Specification { root, _, builder ->
+        builder.equal(root.path(Behandling::medunderskriver).path(MedunderskriverTildeling::enhet), enhet)
+    }
+
 fun haveMedunderskriverIn(navIdents: Collection<String>): Specification<Behandling> =
     Specification { root, _, _ ->
         root.medunderskriverident().`in`(navIdents)

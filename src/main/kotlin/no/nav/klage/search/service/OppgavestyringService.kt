@@ -3,7 +3,6 @@ package no.nav.klage.search.service
 import no.nav.klage.kodeverk.AzureGroup
 import no.nav.klage.kodeverk.FlowState
 import no.nav.klage.kodeverk.Type
-import no.nav.klage.oppgave.clients.klagelookup.KlageLookupGateway
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.service.KabalInnstillingerService
 import no.nav.klage.oppgave.util.TokenUtil
@@ -24,6 +23,7 @@ import no.nav.klage.search.repositories.beSentToROL
 import no.nav.klage.search.repositories.beTildeltEnhet
 import no.nav.klage.search.repositories.beTildeltSaksbehandler
 import no.nav.klage.search.repositories.beTildeltSaksbehandlerIn
+import no.nav.klage.search.repositories.haveMedunderskriverEnhet
 import no.nav.klage.search.repositories.haveMedunderskriverIn
 import no.nav.klage.search.repositories.haveRolFlowState
 import no.nav.klage.search.repositories.haveRolReturnedDateBetween
@@ -40,7 +40,6 @@ import java.time.LocalDate
 @Service
 class OppgavestyringService(
     private val oppgaveSearchSupport: OppgaveSearchSupport,
-    private val klageLookupGateway: KlageLookupGateway,
     private val kabalInnstillingerService: KabalInnstillingerService,
     private val ledigeOppgaverService: LedigeOppgaverService,
     private val tokenUtil: TokenUtil,
@@ -107,7 +106,7 @@ class OppgavestyringService(
             sortering = queryParams.sortering ?: Sortering.FRIST,
             rekkefoelge = queryParams.rekkefoelge,
         ) {
-            val enhetCriteria = enhetCriteria(liste = OppgaveListe.ENHET_UFERDIGE, enhet = enhet)
+            val enhetCriteria = enhetCriteria(enhet = enhet)
             tildelteUferdigeCriteria(
                 typer = resolveEnhetensTyper(queryParams.typer),
                 queryParams = queryParams,
@@ -125,7 +124,7 @@ class OppgavestyringService(
             sortering = queryParams.sortering ?: Sortering.PAA_VENT_TO,
             rekkefoelge = queryParams.rekkefoelge,
         ) {
-            val enhetCriteria = enhetCriteria(liste = OppgaveListe.ENHET_PAA_VENT, enhet = enhet)
+            val enhetCriteria = enhetCriteria(enhet = enhet)
             paaVentCriteria(
                 typer = resolveEnhetensTyper(queryParams.typer),
                 ytelser = queryParams.ytelser,
@@ -269,18 +268,10 @@ class OppgavestyringService(
             )
         }
 
-    private fun enhetCriteria(
-        liste: OppgaveListe,
-        enhet: String,
-    ): Map<String, Specification<Behandling>> {
-        val ansatteIEnhet =
-            oppgaveSearchSupport.timed(liste = liste, step = "enhetens_ansatte") {
-                klageLookupGateway.getUsersInEnhet(enhetsnummer = enhet).map { it.navIdent }
-            }
-        return mapOf(
-            "tildelt enhet eller sendt til medunderskriver i enhet" to beTildeltEnhetOrSentToMedunderskriverIn(enhet, ansatteIEnhet),
+    private fun enhetCriteria(enhet: String): Map<String, Specification<Behandling>> =
+        mapOf(
+            "tildelt enhet eller sendt til medunderskriver i enhet" to beTildeltEnhetOrSentToMedunderskriverIn(enhet),
         )
-    }
 
     /**
      * TildelteOppgaverSearchCriteria in kabal-search, or EnhetensUferdigeOppgaverSearchCriteria [forEnhet].
@@ -433,16 +424,8 @@ internal fun returnerteRolCriteria(queryParams: ReturnerteRolOppgaverQueryParams
         )
 
 /**
- * Tildelt [enhet], or sent to a medunderskriver among [ansatteIEnhet]. kabal-search stored the medunderskriver's
- * enhet when the behandling was indexed. Here the caller looks it up now, so a medunderskriver who changed enhet
- * counts for the new one.
+ * Tildelt [enhet], or sent to a medunderskriver who was in [enhet] when set as medunderskriver.
+ * Like kabal-search, which stored the medunderskriver's enhet on the behandling.
  */
-internal fun beTildeltEnhetOrSentToMedunderskriverIn(
-    enhet: String,
-    ansatteIEnhet: Collection<String>,
-): Specification<Behandling> =
-    if (ansatteIEnhet.isEmpty()) {
-        beTildeltEnhet(enhet)
-    } else {
-        beTildeltEnhet(enhet).or(beSentToMedunderskriver().and(haveMedunderskriverIn(ansatteIEnhet)))
-    }
+internal fun beTildeltEnhetOrSentToMedunderskriverIn(enhet: String): Specification<Behandling> =
+    beTildeltEnhet(enhet).or(beSentToMedunderskriver().and(haveMedunderskriverEnhet(enhet)))

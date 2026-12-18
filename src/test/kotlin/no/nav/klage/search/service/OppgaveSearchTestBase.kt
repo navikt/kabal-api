@@ -139,6 +139,7 @@ abstract class OppgaveSearchTestBase : PostgresIntegrationTestBase() {
         fagsakId: String = "SAK-${UUID.randomUUID()}",
         sakstype: Sakstype = Sakstype.FAGSAK,
         medunderskriverIdent: String? = null,
+        medunderskriverEnhet: String? = null,
         medunderskriverFlowState: FlowState = FlowState.NOT_SENT,
         rolIdent: String? = null,
         rolFlowState: FlowState = FlowState.NOT_SENT,
@@ -176,7 +177,10 @@ abstract class OppgaveSearchTestBase : PostgresIntegrationTestBase() {
                         Ferdigstilling(avsluttet = it, avsluttetAvSaksbehandler = it, navIdent = "Z111111", navn = "navn")
                     },
                 previousSaksbehandlerident = null,
-                medunderskriver = medunderskriverIdent?.let { MedunderskriverTildeling(saksbehandlerident = it, tidspunkt = now) },
+                medunderskriver =
+                    medunderskriverIdent?.let {
+                        MedunderskriverTildeling(saksbehandlerident = it, tidspunkt = now, enhet = medunderskriverEnhet)
+                    },
                 medunderskriverFlowState = medunderskriverFlowState,
                 rolIdent = rolIdent,
                 rolFlowState = rolFlowState,

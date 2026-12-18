@@ -2,11 +2,11 @@ package no.nav.klage.search.service
 
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import no.nav.klage.kodeverk.AzureGroup
 import no.nav.klage.kodeverk.FlowState
 import no.nav.klage.kodeverk.Type
 import no.nav.klage.oppgave.clients.kabalinnstillinger.KabalInnstillingerClient
-import no.nav.klage.oppgave.clients.klagelookup.UserResponse
 import no.nav.klage.oppgave.exceptions.MissingTilgangException
 import no.nav.klage.oppgave.service.KabalInnstillingerService
 import no.nav.klage.search.api.view.HelperStatus
@@ -44,7 +44,6 @@ class OppgavestyringServiceTest : OppgaveSearchTestBase() {
         service =
             OppgavestyringService(
                 oppgaveSearchSupport = oppgaveSearchSupport,
-                klageLookupGateway = klageLookupGateway,
                 kabalInnstillingerService = kabalInnstillingerService,
                 ledigeOppgaverService =
                     LedigeOppgaverService(
@@ -55,7 +54,6 @@ class OppgavestyringServiceTest : OppgaveSearchTestBase() {
                 tokenUtil = tokenUtil,
             )
         rolService = RolOppgaverService(tokenUtil = tokenUtil, oppgaveSearchSupport = oppgaveSearchSupport)
-        every { klageLookupGateway.getUsersInEnhet(enhetsnummer = enhet) } returns listOf(user(navIdent = medunderskriverIEnhet))
         every { kabalInnstillingerService.getTildelteYtelserForSaksbehandler(navIdent = saksbehandlerIdent) } returns listOf(ytelse)
     }
 
@@ -74,18 +72,21 @@ class OppgavestyringServiceTest : OppgaveSearchTestBase() {
                     tildeltSaksbehandlerIdent = annenSaksbehandler,
                     tildeltEnhet = annenEnhet,
                     medunderskriverIdent = medunderskriverIEnhet,
+                    medunderskriverEnhet = enhet,
                     medunderskriverFlowState = FlowState.SENT,
                 )
             insertKlagebehandling(
                 tildeltSaksbehandlerIdent = annenSaksbehandler,
                 tildeltEnhet = annenEnhet,
                 medunderskriverIdent = medunderskriverIEnhet,
+                medunderskriverEnhet = enhet,
                 medunderskriverFlowState = FlowState.NOT_SENT,
             )
             insertKlagebehandling(
                 tildeltSaksbehandlerIdent = annenSaksbehandler,
                 tildeltEnhet = annenEnhet,
                 medunderskriverIdent = medunderskriverIAnnenEnhet,
+                medunderskriverEnhet = annenEnhet,
                 medunderskriverFlowState = FlowState.SENT,
             )
             insertKlagebehandling(tildeltSaksbehandlerIdent = annenSaksbehandler, tildeltEnhet = enhet, sattPaaVent = sattPaaVent())
@@ -101,18 +102,48 @@ class OppgavestyringServiceTest : OppgaveSearchTestBase() {
         }
 
         @Test
+        fun `uses the medunderskriver's enhet from when they were set, without asking klage-lookup`() {
+            insertKlagebehandling(
+                tildeltSaksbehandlerIdent = annenSaksbehandler,
+                tildeltEnhet = annenEnhet,
+                medunderskriverIdent = medunderskriverIEnhet,
+                medunderskriverEnhet = annenEnhet,
+                medunderskriverFlowState = FlowState.SENT,
+            )
+            val paaVent =
+                insertKlagebehandling(
+                    tildeltSaksbehandlerIdent = annenSaksbehandler,
+                    tildeltEnhet = annenEnhet,
+                    medunderskriverIdent = medunderskriverIAnnenEnhet,
+                    medunderskriverEnhet = enhet,
+                    medunderskriverFlowState = FlowState.SENT,
+                    sattPaaVent = sattPaaVent(),
+                )
+
+            assertThat(uferdigeIds()).isEmpty()
+            assertThat(
+                service
+                    .searchEnhetensOppgaverPaaVent(enhet = enhet, queryParams = TildelteOppgaverPaaVentQueryParams())
+                    .response.behandlinger,
+            ).containsExactly(paaVent.id)
+            verify(exactly = 0) { klageLookupGateway.getUsersInEnhet(any()) }
+        }
+
+        @Test
         fun `uferdige only counts a chosen medunderskriver when sent to them`() {
             val sendt =
                 insertKlagebehandling(
                     tildeltSaksbehandlerIdent = annenSaksbehandler,
                     tildeltEnhet = enhet,
                     medunderskriverIdent = medunderskriverIEnhet,
+                    medunderskriverEnhet = enhet,
                     medunderskriverFlowState = FlowState.SENT,
                 )
             insertKlagebehandling(
                 tildeltSaksbehandlerIdent = annenSaksbehandler,
                 tildeltEnhet = enhet,
                 medunderskriverIdent = medunderskriverIEnhet,
+                medunderskriverEnhet = enhet,
                 medunderskriverFlowState = FlowState.NOT_SENT,
             )
 
@@ -128,6 +159,7 @@ class OppgavestyringServiceTest : OppgaveSearchTestBase() {
                     tildeltSaksbehandlerIdent = annenSaksbehandler,
                     tildeltEnhet = enhet,
                     medunderskriverIdent = medunderskriverIEnhet,
+                    medunderskriverEnhet = enhet,
                     medunderskriverFlowState = FlowState.SENT,
                 )
 
@@ -408,7 +440,4 @@ class OppgavestyringServiceTest : OppgaveSearchTestBase() {
             assertThat(rolService.searchLedigeRolOppgaver(RolOppgaverQueryParams()).response.behandlinger).isEmpty()
         }
     }
-
-    private fun user(navIdent: String) =
-        UserResponse(navIdent = navIdent, sammensattNavn = "Navn $navIdent", fornavn = "Navn", etternavn = navIdent)
 }

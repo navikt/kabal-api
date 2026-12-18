@@ -40,6 +40,7 @@ import no.nav.klage.oppgave.domain.behandling.embedded.Klager
 import no.nav.klage.oppgave.domain.behandling.embedded.PartId
 import no.nav.klage.oppgave.domain.behandling.embedded.SakenGjelder
 import no.nav.klage.oppgave.domain.kafka.ExternalType
+import no.nav.klage.oppgave.domain.saksbehandler.SaksbehandlerEnhet
 import no.nav.klage.oppgave.exceptions.BehandlingAvsluttetException
 import no.nav.klage.oppgave.exceptions.InvalidProperty
 import no.nav.klage.oppgave.exceptions.MissingTilgangException
@@ -176,6 +177,7 @@ class BehandlingServiceTest : PostgresIntegrationTestBase() {
         every { dokumentUnderArbeidRepository.findByBehandlingIdAndMarkertFerdigIsNull(any()) } returns emptySortedSet()
         every { saksbehandlerService.isKROL(any()) } returns false
         every { saksbehandlerService.getNameForIdentDefaultIfNull(any()) } returns "Navn Navnesen"
+        every { saksbehandlerService.getEnhetForSaksbehandler(any()) } returns SaksbehandlerEnhet(enhetId = "4295", navn = "Klageinstans")
         every { innloggetSaksbehandlerService.isROL() } returns false
         every { behandlingMapper.mapToRolView(any()) } returns
             RolView(
@@ -356,6 +358,35 @@ class BehandlingServiceTest : PostgresIntegrationTestBase() {
 
             verify(exactly = 0) { tilgangService.verifyLoggedInUsersAccessToPersongalleriInBehandling(any()) }
             verify(exactly = 1) { tilgangService.verifyInnloggetSaksbehandlersSkrivetilgang(any()) }
+            assertThat(
+                behandlingRepository
+                    .findById(behandlingId)
+                    .get()
+                    .medunderskriver
+                    ?.enhet,
+            ).isEqualTo("4295")
+        }
+
+        @Test
+        fun `fjerner medunderskriverens enhet naar medunderskriver nullstilles`() {
+            behandlingService.setMedunderskriverNavIdent(
+                behandlingId = behandlingId,
+                utfoerendeSaksbehandlerIdent = saksbehandlerIdent,
+                navIdent = "MU_IDENT",
+            )
+            behandlingService.setMedunderskriverNavIdent(
+                behandlingId = behandlingId,
+                utfoerendeSaksbehandlerIdent = saksbehandlerIdent,
+                navIdent = null,
+            )
+
+            assertThat(
+                behandlingRepository
+                    .findById(behandlingId)
+                    .get()
+                    .medunderskriver
+                    ?.enhet,
+            ).isNull()
         }
 
         @Test
