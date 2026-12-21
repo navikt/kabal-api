@@ -22,7 +22,7 @@ data class SakAssignedInput(
 )
 
 data class HandledInKabalInput(
-    val fristAsString: String,
+    val frist: LocalDate,
 )
 
 data class FeilregistrertInKabalInput(

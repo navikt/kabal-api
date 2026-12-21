@@ -165,7 +165,6 @@ import org.springframework.transaction.annotation.Transactional
 import tools.jackson.module.kotlin.jacksonObjectMapper
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 @Service
@@ -1031,7 +1030,7 @@ class BehandlingService(
                     sakId = behandling.kildeReferanse,
                     input =
                         HandledInKabalInput(
-                            fristAsString = behandling.frist!!.format(DateTimeFormatter.BASIC_ISO_DATE),
+                            frist = behandling.frist!!,
                         ),
                 )
                 logger.debug("Fradeling av behandling ble registrert i Infotrygd.")
@@ -1267,7 +1266,7 @@ class BehandlingService(
                 sakId = behandling.kildeReferanse,
                 input =
                     HandledInKabalInput(
-                        fristAsString = behandling.frist!!.format(DateTimeFormatter.BASIC_ISO_DATE),
+                        frist = behandling.frist!!,
                     ),
             )
             logger.debug("Fradeling av behandling ble registrert i Infotrygd.")
