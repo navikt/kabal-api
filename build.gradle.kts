@@ -5,33 +5,33 @@ import org.jlleitschuh.gradle.ktlint.reporter.ReporterType
 
 val ktlintVersion = "1.8.0"
 
-val mockkVersion = "1.14.11"
+val mockkVersion = "1.14.13"
 val klageAuthVersion = "0.4.0"
 val logstashVersion = "9.0"
 val springMockkVersion = "5.0.1"
-val springDocVersion = "3.2.0"
+val springDocVersion = "3.3.0"
 val testContainersVersion = "2.0.5"
-val shedlockVersion = "7.10.1"
+val shedlockVersion = "7.12.0"
 val archunitVersion = "1.5.1"
 val logbackSyslog4jVersion = "1.0.0"
 val pdfboxVersion = "3.0.8"
-val tikaVersion = "4.2.0"
-val verapdfVersion = "1.30.3"
+val tikaVersion = "4.3.0"
+val verapdfVersion = "1.30.4"
 val klageKodeverkVersion = "4.0.6"
 val commonsFileupload2JakartaVersion = "2.0.0-M5"
-val otelVersion = "1.67.0"
+val otelVersion = "1.69.1"
 val mikrofrontendSelectorVersion = "3.0.0"
 val simpleSlackPosterVersion = "1.1.1"
 
 plugins {
-    val kotlinVersion = "2.4.21"
+    val kotlinVersion = "2.5.0"
     kotlin("jvm") version kotlinVersion
     kotlin("plugin.spring") version kotlinVersion
     kotlin("plugin.jpa") version kotlinVersion
     id("org.springframework.boot") version "4.2.1"
     id("io.spring.dependency-management") version "1.1.7"
-    id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
-    id("dev.detekt") version "2.0.0-alpha.6"
+    id("org.jlleitschuh.gradle.ktlint") version "15.0.1"
+    id("dev.detekt") version "2.0.0-alpha.8"
     idea
 }
 
@@ -51,7 +51,7 @@ dependencies {
         implementation("org.xerial.snappy:snappy-java:1.1.10.12") {
             because("CVE-2026-93451, CVE-2026-108106")
         }
-        implementation("at.yawk.lz4:lz4-java:1.11.4") {
+        implementation("at.yawk.lz4:lz4-java:1.16.0") {
             because("CVE-2026-106451")
         }
     }
