@@ -49,9 +49,9 @@ import no.nav.klage.oppgave.clients.ereg.EregClient
 import no.nav.klage.oppgave.clients.kabalinnstillinger.model.Medunderskrivere
 import no.nav.klage.oppgave.clients.kabalinnstillinger.model.Saksbehandlere
 import no.nav.klage.oppgave.clients.kaka.KakaApiGateway
-import no.nav.klage.oppgave.clients.klagefssproxy.domain.HandledInKabalInput
-import no.nav.klage.oppgave.clients.klagefssproxy.domain.SakAssignedInput
 import no.nav.klage.oppgave.clients.klagenotificationsapi.KlageNotificationsApiClient
+import no.nav.klage.oppgave.clients.klanke.HandledInKabalInput
+import no.nav.klage.oppgave.clients.klanke.SakAssignedInput
 import no.nav.klage.oppgave.clients.saf.SafFacade
 import no.nav.klage.oppgave.clients.saf.graphql.Journalstatus
 import no.nav.klage.oppgave.domain.behandling.AnkeITrygderettenbehandlingEtter2027

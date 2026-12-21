@@ -2,8 +2,8 @@ package no.nav.klage.oppgave.eventlisteners
 
 import no.nav.klage.dokument.service.DokumentUnderArbeidService
 import no.nav.klage.oppgave.clients.kaka.KakaApiGateway
-import no.nav.klage.oppgave.clients.klagefssproxy.domain.FeilregistrertInKabalInput
 import no.nav.klage.oppgave.clients.klagenotificationsapi.KlageNotificationsApiClient
+import no.nav.klage.oppgave.clients.klanke.FeilregistrertInKabalInput
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithEventualKantReference
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithKantReference

@@ -12,9 +12,9 @@ import no.nav.klage.kodeverk.Type
 import no.nav.klage.kodeverk.Utfall
 import no.nav.klage.kodeverk.typeToUtfall
 import no.nav.klage.kodeverk.ytelse.Ytelse
-import no.nav.klage.oppgave.clients.klagefssproxy.domain.GetSakAppAccessInput
-import no.nav.klage.oppgave.clients.klagefssproxy.domain.SakFinishedInput
-import no.nav.klage.oppgave.clients.klagefssproxy.domain.SakFromKlanke
+import no.nav.klage.oppgave.clients.klanke.GetSakAppAccessInput
+import no.nav.klage.oppgave.clients.klanke.SakFinishedInput
+import no.nav.klage.oppgave.clients.klanke.SakFromKlanke
 import no.nav.klage.oppgave.domain.behandling.AnkeITrygderettenbehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.AnkeITrygderettenbehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027

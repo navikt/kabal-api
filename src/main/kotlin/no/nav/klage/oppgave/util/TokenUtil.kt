@@ -49,8 +49,6 @@ class TokenUtil(
     private val krrProxyScope: String,
     @Value($$"api://${DOK_DIST_KANAL_SCOPE}/.default")
     private val dokDistKanalScope: String,
-    @Value($$"api://${FSS_CLUSTER}.klage.klage-fss-proxy/.default")
-    private val klageFssProxyScope: String,
     @Value($$"api://${FSS_CLUSTER}.klage.klanke/.default")
     private val klankeScope: String,
     @Value($$"api://${GOSYS_OPPGAVE_SCOPE}/.default")
@@ -112,10 +110,6 @@ class TokenUtil(
     fun getOnBehalfOfTokenWithKrrProxyScope(): String = texasClient.onBehalfOfCurrentUser(krrProxyScope)
 
     fun getAppAccessTokenWithKrrProxyScope(): String = texasClient.machineToMachineToken(krrProxyScope)
-
-    fun getOnBehalfOfTokenWithKlageFSSProxyScope(): String = texasClient.onBehalfOfCurrentUser(klageFssProxyScope)
-
-    fun getAppAccessTokenWithKlageFSSProxyScope(): String = texasClient.machineToMachineToken(klageFssProxyScope)
 
     fun getOnBehalfOfTokenWithKlankeScope(): String = texasClient.onBehalfOfCurrentUser(klankeScope)
 

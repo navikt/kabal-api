@@ -8,8 +8,8 @@ import no.nav.klage.kodeverk.Utfall
 import no.nav.klage.kodeverk.ankeutfallToInfotrygdutfall
 import no.nav.klage.kodeverk.klageTilbakebetalingutfallToInfotrygdutfall
 import no.nav.klage.kodeverk.klageutfallToInfotrygdutfall
-import no.nav.klage.oppgave.clients.klagefssproxy.domain.GetSakAppAccessInput
-import no.nav.klage.oppgave.clients.klagefssproxy.domain.SakFinishedInput
+import no.nav.klage.oppgave.clients.klanke.GetSakAppAccessInput
+import no.nav.klage.oppgave.clients.klanke.SakFinishedInput
 import no.nav.klage.oppgave.domain.behandling.AnkeITrygderettenbehandlingEtter2027
 import no.nav.klage.oppgave.domain.behandling.AnkeITrygderettenbehandlingFoer2027
 import no.nav.klage.oppgave.domain.behandling.AnkebehandlingEtter2027

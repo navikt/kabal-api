@@ -1,4 +1,4 @@
-package no.nav.klage.oppgave.clients.klagefssproxy.domain
+package no.nav.klage.oppgave.clients.klanke
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import java.time.LocalDate

@@ -35,7 +35,6 @@ class TokenUtilTest {
             kabalApiScope = "kabal-api",
             krrProxyScope = "krr-proxy",
             dokDistKanalScope = "dokdistkanal",
-            klageFssProxyScope = "klage-fss-proxy",
             klankeScope = "klanke",
             gosysOppgaveScope = "gosys-oppgave",
         )
@@ -121,8 +120,6 @@ class TokenUtilTest {
                 tokenUtil.getAppAccessTokenWithKlageNotificationsApiScope() to "m2m:klage-notifications-api",
                 tokenUtil.getOnBehalfOfTokenWithKrrProxyScope() to "obo:krr-proxy",
                 tokenUtil.getAppAccessTokenWithKrrProxyScope() to "m2m:krr-proxy",
-                tokenUtil.getOnBehalfOfTokenWithKlageFSSProxyScope() to "obo:klage-fss-proxy",
-                tokenUtil.getAppAccessTokenWithKlageFSSProxyScope() to "m2m:klage-fss-proxy",
                 tokenUtil.getOnBehalfOfTokenWithKlankeScope() to "obo:klanke",
                 tokenUtil.getAppAccessTokenWithKlankeScope() to "m2m:klanke",
                 tokenUtil.getSaksbehandlerAccessTokenWithGosysOppgaveScope() to "obo:gosys-oppgave",

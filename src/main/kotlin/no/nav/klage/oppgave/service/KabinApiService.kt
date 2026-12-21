@@ -25,7 +25,7 @@ import no.nav.klage.oppgave.api.view.kabin.SvarbrevInput
 import no.nav.klage.oppgave.api.view.kabin.TildeltSaksbehandler
 import no.nav.klage.oppgave.api.view.kabin.UploadedDocumentInput
 import no.nav.klage.oppgave.api.view.kabin.toKabinPartView
-import no.nav.klage.oppgave.clients.klagefssproxy.domain.GetSakAppAccessInput
+import no.nav.klage.oppgave.clients.klanke.GetSakAppAccessInput
 import no.nav.klage.oppgave.domain.behandling.Behandling
 import no.nav.klage.oppgave.domain.behandling.BehandlingITrygderetten
 import no.nav.klage.oppgave.domain.behandling.BehandlingWithMottakDokument

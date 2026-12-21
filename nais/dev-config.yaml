@@ -4,7 +4,6 @@ ingresses:
 externalHosts:
   - host: login.microsoftonline.com
   - host: hooks.slack.com
-  - host: klage-fss-proxy.dev-fss-pub.nais.io
   - host: klanke.dev-fss-pub.nais.io
   - host: kafka-schema-registry.nais-q.adeo.no
   - host: saf-q2.dev-fss-pub.nais.io
@@ -15,6 +14,8 @@ externalHosts:
   - host: kodeverk-api.intern.dev.nav.no
   - host: dokdistkanal-q2.dev-fss-pub.nais.io
   - host: dokarkiv-q2.dev-fss-pub.nais.io
+outboundApplications:
+  - klanke-mock
 inboundApplications:
   - application: kabal-frontend
   - application: klage-dittnav-api

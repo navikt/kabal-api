@@ -16,10 +16,10 @@ import no.nav.klage.kodeverk.klageenheter
 import no.nav.klage.kodeverk.styringsenheter
 import no.nav.klage.kodeverk.ytelse.Ytelse
 import no.nav.klage.oppgave.clients.kabaldocument.KabalDocumentGateway
-import no.nav.klage.oppgave.clients.klagefssproxy.domain.FeilregistrertInKabalInput
-import no.nav.klage.oppgave.clients.klagefssproxy.domain.GetSakAppAccessInput
-import no.nav.klage.oppgave.clients.klagefssproxy.domain.SakFromKlanke
 import no.nav.klage.oppgave.clients.klagelookup.KlageLookupGateway
+import no.nav.klage.oppgave.clients.klanke.FeilregistrertInKabalInput
+import no.nav.klage.oppgave.clients.klanke.GetSakAppAccessInput
+import no.nav.klage.oppgave.clients.klanke.SakFromKlanke
 import no.nav.klage.oppgave.clients.saf.SafFacade
 import no.nav.klage.oppgave.config.CacheWithJCacheConfiguration.Companion.DOK_DIST_KANAL
 import no.nav.klage.oppgave.config.CacheWithJCacheConfiguration.Companion.ENHETER_CACHE

@@ -106,6 +106,9 @@ spec:
         - application: klage-unleash-proxy
         - application: klage-lookup
         - application: kaptein-api
+      {{#each outboundApplications}}
+        - application: {{this}}
+      {{/each}}
         - application: clamav
           namespace: nais-system
         - application: logging
