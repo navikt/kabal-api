@@ -9,7 +9,7 @@ val mockkVersion = "1.14.13"
 val klageAuthVersion = "0.4.0"
 val logstashVersion = "9.0"
 val springMockkVersion = "5.0.1"
-val springDocVersion = "3.3.0"
+val springDocVersion = "3.3.1"
 val testContainersVersion = "2.0.5"
 val shedlockVersion = "7.13.0"
 val archunitVersion = "1.5.1"
@@ -48,7 +48,7 @@ repositories {
 
 dependencies {
     constraints {
-        implementation("org.xerial.snappy:snappy-java:1.1.10.12") {
+        implementation("org.xerial.snappy:snappy-java:1.1.10.13") {
             because("CVE-2026-93451, CVE-2026-108106")
         }
         implementation("at.yawk.lz4:lz4-java:1.16.0") {
