@@ -1,10 +1,8 @@
 package no.nav.klage.oppgave.service.avslutning
 
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock
-import no.nav.klage.oppgave.clients.kaka.KakaApiGateway
 import no.nav.klage.oppgave.config.SchedulerHealthGate
 import no.nav.klage.oppgave.domain.behandling.Behandling
-import no.nav.klage.oppgave.domain.behandling.BehandlingWithKvalitetsvurdering
 import no.nav.klage.oppgave.domain.kafka.EventType
 import no.nav.klage.oppgave.domain.kafka.UtsendingStatus.FEILET
 import no.nav.klage.oppgave.domain.kafka.UtsendingStatus.IKKE_SENDT
@@ -12,21 +10,22 @@ import no.nav.klage.oppgave.eventlisteners.CleanupAfterBehandlingEventListener
 import no.nav.klage.oppgave.service.BehandlingService
 import no.nav.klage.oppgave.service.KafkaDispatcher
 import no.nav.klage.oppgave.util.getLogger
+import no.nav.klage.oppgave.util.getTeamLogger
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 
 @Service
-class KlagebehandlingSchedulerService(
+class BehandlingSchedulerService(
     private val behandlingService: BehandlingService,
-    private val behandlingAvslutningService: BehandlingAvslutningService,
+    private val behandlingAvslutningAttemptService: BehandlingAvslutningAttemptService,
     private val kafkaDispatcher: KafkaDispatcher,
-    private val kakaApiGateway: KakaApiGateway,
     private val cleanupAfterBehandlingEventListener: CleanupAfterBehandlingEventListener,
     private val schedulerHealthGate: SchedulerHealthGate,
 ) {
     companion object {
         @Suppress("JAVA_CLASS_ON_COMPANION")
         private val logger = getLogger(javaClass.enclosingClass)
+        private val teamLogger = getTeamLogger()
     }
 
     @Scheduled(cron = "0 5 * * * *")
@@ -45,14 +44,15 @@ class KlagebehandlingSchedulerService(
         val behandlingList: List<Behandling> = behandlingService.findBehandlingerForAvslutning()
 
         behandlingList.forEach { behandling ->
-            if (behandling is BehandlingWithKvalitetsvurdering) {
-                kakaApiGateway.finalizeBehandling(
-                    behandlingService.getBehandlingEagerForReadWithoutCheckForAccess(
-                        behandling.id,
-                    ) as BehandlingWithKvalitetsvurdering,
+            try {
+                behandlingAvslutningAttemptService.attemptAvslutning(behandlingId = behandling.id)
+            } catch (e: Exception) {
+                logger.error(
+                    "Avslutning of behandling {} failed. Will retry on next run. See team-logs for details.",
+                    behandling.id,
                 )
+                teamLogger.error("Avslutning of behandling ${behandling.id} failed", e)
             }
-            behandlingAvslutningService.avsluttBehandling(behandling.id)
         }
     }
 
