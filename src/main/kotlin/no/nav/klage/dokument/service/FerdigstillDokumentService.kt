@@ -10,6 +10,7 @@ import no.nav.klage.dokument.gateway.DefaultKabalSmartEditorApiGateway
 import no.nav.klage.kodeverk.DokumentType
 import no.nav.klage.oppgave.clients.saf.SafFacade
 import no.nav.klage.oppgave.config.SchedulerHealthGate
+import no.nav.klage.oppgave.domain.events.BehandlingReadyForAvslutningEvent
 import no.nav.klage.oppgave.domain.events.DokumentFerdigstiltAvSaksbehandler
 import no.nav.klage.oppgave.domain.kafka.DocumentFinishedEvent
 import no.nav.klage.oppgave.domain.kafka.Employee
@@ -80,6 +81,9 @@ class FerdigstillDokumentService(
                 updatedDokument = dokumentUnderArbeidService.opprettDokumentEnhet(updatedDokument.id)
             }
             updatedDokument = dokumentUnderArbeidService.ferdigstillDokumentEnhet(updatedDokument.id)
+
+            // Check if this was the missing document before we could finish the behandling.
+            applicationEventPublisher.publishEvent(BehandlingReadyForAvslutningEvent(behandlingId = updatedDokument.behandlingId))
 
             logger.debug(
                 "dokumentUnderArbeidService.ferdigstillDokumentEnhet(updatedDokument.id) for document with id {} done",

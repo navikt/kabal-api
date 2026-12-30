@@ -115,6 +115,7 @@ import no.nav.klage.oppgave.domain.behandling.subentities.Saksdokument
 import no.nav.klage.oppgave.domain.behandling.utfallITrygderettenOpphevetEllerHenvist
 import no.nav.klage.oppgave.domain.behandling.ytelserNoLongerInInfotrygd
 import no.nav.klage.oppgave.domain.events.BehandlingChangedEvent
+import no.nav.klage.oppgave.domain.events.BehandlingReadyForAvslutningEvent
 import no.nav.klage.oppgave.domain.kafka.BehandlingFerdigstiltEvent
 import no.nav.klage.oppgave.domain.kafka.Employee
 import no.nav.klage.oppgave.domain.kafka.ExternalType
@@ -462,6 +463,7 @@ class BehandlingService(
                 saksbehandlernavn = saksbehandlerService.getNameForIdentDefaultIfNull(innloggetIdent),
             )
         applicationEventPublisher.publishEvent(event)
+        applicationEventPublisher.publishEvent(BehandlingReadyForAvslutningEvent(behandlingId = behandling.id))
 
         publishInternalEvent(
             data =
@@ -1841,15 +1843,16 @@ class BehandlingService(
                     saksbehandlerident = utfoerendeSaksbehandlerIdent,
                     saksbehandlernavn = saksbehandlerService.getNameForIdentDefaultIfNull(utfoerendeSaksbehandlerIdent),
                 )
-            val changeListsinnslaginnslag =
+            val changeList =
                 eventNyBehandling.changeList + eventAvsluttetAvSaksbehandler.changeList
 
             applicationEventPublisher.publishEvent(
                 BehandlingChangedEvent(
                     behandling = behandling,
-                    changeList = changeListsinnslaginnslag,
+                    changeList = changeList,
                 ),
             )
+            applicationEventPublisher.publishEvent(BehandlingReadyForAvslutningEvent(behandlingId = behandling.id))
 
             return behandling
         } else {
