@@ -109,7 +109,7 @@ class BehandlingAvslutningService(
             logger.debug(
                 "Behandling {} av type {} er avsluttet.",
                 behandling.id,
-                behandling.type,
+                behandling.type.navn,
             )
         } catch (e: Exception) {
             logger.error("Feilet under avslutning av behandling $behandlingId. Se mer i team-logs")
