@@ -100,10 +100,17 @@ class BehandlingAvslutningService(
             }
 
             logger.debug(
-                "Alle dokumenter i behandling {} er ferdigstilte, så vi kan markere behandlingen som avsluttet",
+                "Alle dokumenter i behandling {} er ferdigstilte, så vi kan gå videre med å avslutte behandlingen",
                 behandlingId,
             )
-            privateAvsluttBehandling(behandlingId)
+
+            val behandling = privateAvsluttBehandling(behandlingId)
+
+            logger.debug(
+                "Behandling {} av type {} er avsluttet.",
+                behandling.id,
+                behandling.type,
+            )
         } catch (e: Exception) {
             logger.error("Feilet under avslutning av behandling $behandlingId. Se mer i team-logs")
             teamLogger.error("Feilet under avslutning av behandling $behandlingId", e)
