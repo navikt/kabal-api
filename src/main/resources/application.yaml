@@ -56,9 +56,6 @@ server:
       max: 600
 
 management:
-  health:
-    elasticsearch:
-      enabled: false
   endpoint:
     health:
       show-details: never
