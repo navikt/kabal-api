@@ -30,6 +30,7 @@ class KantBackfillService(
             propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW
         }
 
+    // TODO remove
     @SchedulerLock(name = "backfillKantReferences", lockAtMostFor = "PT30M")
     fun backfillKantReferences() {
         runBackfill()
