@@ -55,7 +55,7 @@ class LostAccessService(
      */
     @Scheduled(cron = "0 0 6-21 * * MON-FRI")
     @Scheduled(cron = "0 0 10,12,16,19 * * SAT-SUN")
-    @SchedulerLock(name = "createLostAccessNotifications")
+    @SchedulerLock(name = "createLostAccessNotifications", lockAtLeastFor = "PT1M")
     fun createLostAccessNotifications() {
         if (!schedulerHealthGate.isReady()) return
         logger.debug("Checking for lost access notifications to create")

@@ -52,7 +52,7 @@ class AutomaticSvarbrevService(
     }
 
     @Scheduled(cron = "0 */2 * * * *")
-    @SchedulerLock(name = "handleAutomaticSvarbrevEvent")
+    @SchedulerLock(name = "handleAutomaticSvarbrevEvent", lockAtLeastFor = "PT1M")
     fun handleAutomaticSvarbrevEvents() {
         if (!schedulerHealthGate.isReady()) return
         logSchedulerMessage(functionName = ::handleAutomaticSvarbrevEvents.name)

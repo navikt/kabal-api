@@ -53,7 +53,7 @@ class FerdigstillDokumentService(
     }
 
     @Scheduled(cron = "*/30 * * * * *")
-    @SchedulerLock(name = "ferdigstillDokumenter")
+    @SchedulerLock(name = "ferdigstillDokumenter", lockAtLeastFor = "PT2S")
     fun ferdigstillHovedDokumenter() {
         if (!schedulerHealthGate.isReady()) return
         val hovedDokumenterIkkeFerdigstilte =

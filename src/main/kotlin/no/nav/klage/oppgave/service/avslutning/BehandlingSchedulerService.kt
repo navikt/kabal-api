@@ -29,7 +29,7 @@ class BehandlingSchedulerService(
     }
 
     @Scheduled(cron = "0 5 * * * *")
-    @SchedulerLock(name = "cleanupMergedDocuments")
+    @SchedulerLock(name = "cleanupMergedDocuments", lockAtLeastFor = "PT1M")
     fun cleanupMergedDocuments() {
         if (!schedulerHealthGate.isReady()) return
         logSchedulerMessage(functionName = ::cleanupMergedDocuments.name)
@@ -37,7 +37,7 @@ class BehandlingSchedulerService(
     }
 
     @Scheduled(cron = "0 */2 * * * *")
-    @SchedulerLock(name = "avsluttBehandling")
+    @SchedulerLock(name = "avsluttBehandling", lockAtLeastFor = "PT2S")
     fun avsluttBehandling() {
         if (!schedulerHealthGate.isReady()) return
         logSchedulerMessage(functionName = ::avsluttBehandling.name)
@@ -57,7 +57,7 @@ class BehandlingSchedulerService(
     }
 
     @Scheduled(cron = "0 */4 * * * *")
-    @SchedulerLock(name = "dispatchUnsentVedtakToKafka")
+    @SchedulerLock(name = "dispatchUnsentVedtakToKafka", lockAtLeastFor = "PT1M")
     fun dispatchUnsentVedtakToKafka() {
         if (!schedulerHealthGate.isReady()) return
         logSchedulerMessage(functionName = ::dispatchUnsentVedtakToKafka.name)
@@ -68,7 +68,7 @@ class BehandlingSchedulerService(
     }
 
     @Scheduled(cron = "0 1/4 * * * *")
-    @SchedulerLock(name = "dispatchUnsentDVHStatsToKafka")
+    @SchedulerLock(name = "dispatchUnsentDVHStatsToKafka", lockAtLeastFor = "PT1M")
     fun dispatchUnsentDVHStatsToKafka() {
         if (!schedulerHealthGate.isReady()) return
         logSchedulerMessage(functionName = ::dispatchUnsentDVHStatsToKafka.name)
@@ -79,7 +79,7 @@ class BehandlingSchedulerService(
     }
 
     @Scheduled(cron = "30 1/4 * * * *")
-    @SchedulerLock(name = "dispatchUnsentDVHStatsV2ToKafka")
+    @SchedulerLock(name = "dispatchUnsentDVHStatsV2ToKafka", lockAtLeastFor = "PT1M")
     fun dispatchUnsentDVHStatsV2ToKafka() {
         if (!schedulerHealthGate.isReady()) return
         logSchedulerMessage(functionName = ::dispatchUnsentDVHStatsV2ToKafka.name)
@@ -90,7 +90,7 @@ class BehandlingSchedulerService(
     }
 
     @Scheduled(cron = "0 2/4 * * * *")
-    @SchedulerLock(name = "dispatchUnsentBehandlingEventsToKafka")
+    @SchedulerLock(name = "dispatchUnsentBehandlingEventsToKafka", lockAtLeastFor = "PT1M")
     fun dispatchUnsentBehandlingEventsToKafka() {
         if (!schedulerHealthGate.isReady()) return
         logSchedulerMessage(functionName = ::dispatchUnsentBehandlingEventsToKafka.name)
@@ -101,7 +101,7 @@ class BehandlingSchedulerService(
     }
 
     @Scheduled(cron = "0 3/4 * * * *")
-    @SchedulerLock(name = "dispatchUnsentMinsideMicrofrontendEventsToKafka")
+    @SchedulerLock(name = "dispatchUnsentMinsideMicrofrontendEventsToKafka", lockAtLeastFor = "PT1M")
     fun dispatchUnsentMinsideMicrofrontendEventsToKafka() {
         if (!schedulerHealthGate.isReady()) return
         logSchedulerMessage(functionName = ::dispatchUnsentMinsideMicrofrontendEventsToKafka.name)

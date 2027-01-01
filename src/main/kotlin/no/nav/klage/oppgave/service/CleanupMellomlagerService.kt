@@ -28,7 +28,7 @@ class CleanupMellomlagerService(
     }
 
     @Scheduled(cron = "0 0 6,18 * * *")
-    @SchedulerLock(name = "cleanupFinalizedDUAs")
+    @SchedulerLock(name = "cleanupFinalizedDUAs", lockAtLeastFor = "PT1M")
     @Transactional
     fun cleanupFinalizedDUAs() {
         if (!schedulerHealthGate.isReady()) return

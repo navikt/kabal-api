@@ -586,7 +586,7 @@ class AdminService(
 
     @Transactional
     @Scheduled(cron = $$"${SETTINGS_CLEANUP_CRON}", zone = "Europe/Oslo")
-    @SchedulerLock(name = "cleanupExpiredAssignees")
+    @SchedulerLock(name = "cleanupExpiredAssignees", lockAtLeastFor = "PT1M")
     fun cleanupExpiredAssignees() {
         if (!schedulerHealthGate.isReady()) return
         logger.debug("Running scheduled expired assignee check.")
