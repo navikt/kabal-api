@@ -17,7 +17,7 @@ val logbackSyslog4jVersion = "1.0.0"
 val pdfboxVersion = "3.0.8"
 val tikaVersion = "4.3.0"
 val verapdfVersion = "1.30.4"
-val klageKodeverkVersion = "4.0.7"
+val klageKodeverkVersion = "4.1.0"
 val commonsFileupload2JakartaVersion = "2.0.0-M5"
 val otelVersion = "1.69.1"
 val mikrofrontendSelectorVersion = "3.0.0"
@@ -51,7 +51,7 @@ dependencies {
         implementation("org.xerial.snappy:snappy-java:1.1.10.13") {
             because("CVE-2026-93451, CVE-2026-108106")
         }
-        implementation("at.yawk.lz4:lz4-java:1.17.0") {
+        implementation("at.yawk.lz4:lz4-java:1.17.1") {
             because("CVE-2026-106451")
         }
     }
